@@ -372,7 +372,7 @@ async function buildTableReal(env, ctx, tableKey, shoeId, roundNum, sides, isFal
   const shoeChanged = Boolean(currentShoe && rec.shoeId && rec.shoeId !== currentShoe);
   const countDropped = rec.lastHandCount > 0 && currentHandCount < rec.lastHandCount;
 
-  // Fast path: không đổi bàn, không đổi số ván, không đổi chuỗi cầu -> không chạm KV
+  // Fast path: khÃ´ng Äá»i bÃ n, khÃ´ng Äá»i sá» vÃ¡n, khÃ´ng Äá»i chuá»i cáº§u -> khÃ´ng cháº¡m KV
   if (!shoeChanged && !countDropped && rec.pending && rec.lastHandCount === currentHandCount && rec.lastSig === sigStr) {
     return summarizeHist(rec, sides);
   }
@@ -410,7 +410,7 @@ async function buildTableReal(env, ctx, tableKey, shoeId, roundNum, sides, isFal
       if (idx >= 0) rec.history[idx] = entry;
       else rec.history.unshift(entry);
       if (rec.history.length > 100) rec.history = rec.history.slice(0, 100);
-      shouldPersistKv = true; // Chỉ ghi KV khi chốt ván mới hoặc reset shoe
+      shouldPersistKv = true; // Chá» ghi KV khi chá»t vÃ¡n má»i hoáº·c reset shoe
     }
     rec.pending = null;
   }
@@ -590,7 +590,7 @@ export default {
     if (request.method === 'POST' && pathname === '/api/admin/login') {
       const body = await request.json().catch(() => ({}));
       if (String(body.username || '').trim() !== adminUser || String(body.password || '') !== adminPass) {
-        return jsonResp({ success: false, error: 'Sai tài khoản hoặc mật khẩu admin' }, 401, request);
+        return jsonResp({ success: false, error: 'Sai tÃ i khoáº£n hoáº·c máº­t kháº©u admin' }, 401, request);
       }
       const adminToken = 'ADM-' + randomHex(24);
       const expMs = Date.now() + 12 * 3600 * 1000;
@@ -604,7 +604,7 @@ export default {
     }
 
     if (request.method === 'GET' && pathname === '/api/admin/keys') {
-      if (!(await verifyAdmin(request, env))) return jsonResp({ success: false, error: 'Chưa đăng nhập admin' }, 401, request);
+      if (!(await verifyAdmin(request, env))) return jsonResp({ success: false, error: 'ChÆ°a ÄÄng nháº­p admin' }, 401, request);
       const force = url.searchParams.get('force') === '1';
       const names = await kvListAllKeys(env, force);
       const keys = [];
@@ -622,7 +622,7 @@ export default {
     }
 
     if (request.method === 'POST' && pathname === '/api/admin/keys') {
-      if (!(await verifyAdmin(request, env))) return jsonResp({ success: false, error: 'Chưa đăng nhập admin' }, 401, request);
+      if (!(await verifyAdmin(request, env))) return jsonResp({ success: false, error: 'ChÆ°a ÄÄng nháº­p admin' }, 401, request);
       const body = await request.json().catch(() => ({}));
       const domain = normalizeHost(body.domain || '*');
       const durationDays = Math.max(1, Math.min(365, Number(body.durationDays || 1)));
@@ -645,7 +645,7 @@ export default {
     }
 
     if (request.method === 'POST' && pathname === '/api/admin/keys/revoke') {
-      if (!(await verifyAdmin(request, env))) return jsonResp({ success: false, error: 'Chưa đăng nhập admin' }, 401, request);
+      if (!(await verifyAdmin(request, env))) return jsonResp({ success: false, error: 'ChÆ°a ÄÄng nháº­p admin' }, 401, request);
       const body = await request.json().catch(() => ({}));
       const keyCode = String(body.key || '').trim().toUpperCase();
       const rec = await getKeyRecord(env, keyCode, true);
@@ -659,11 +659,11 @@ export default {
     }
 
     if (request.method === 'POST' && pathname === '/api/admin/keys/reset-devices') {
-      if (!(await verifyAdmin(request, env))) return jsonResp({ success: false, error: 'Chưa đăng nhập admin' }, 401, request);
+      if (!(await verifyAdmin(request, env))) return jsonResp({ success: false, error: 'ChÆ°a ÄÄng nháº­p admin' }, 401, request);
       const body = await request.json().catch(() => ({}));
       const keyCode = String(body.key || '').trim().toUpperCase();
       const rec = await getKeyRecord(env, keyCode, true);
-      if (!rec) return jsonResp({ success: false, error: 'Không tìm thấy key' }, 404, request);
+      if (!rec) return jsonResp({ success: false, error: 'KhÃ´ng tÃ¬m tháº¥y key' }, 404, request);
       rec.devices = [];
       memDb.keys.set(keyCode, { rec, fetchedAt: Date.now() });
       const ttl = Math.max(60, Number(rec.expiresAt || 0) - Math.floor(Date.now() / 1000));
@@ -672,12 +672,12 @@ export default {
     }
 
     if (request.method === 'POST' && pathname === '/api/admin/keys/extend') {
-      if (!(await verifyAdmin(request, env))) return jsonResp({ success: false, error: 'Chưa đăng nhập admin' }, 401, request);
+      if (!(await verifyAdmin(request, env))) return jsonResp({ success: false, error: 'ChÆ°a ÄÄng nháº­p admin' }, 401, request);
       const body = await request.json().catch(() => ({}));
       const keyCode = String(body.key || '').trim().toUpperCase();
       const addDays = Math.max(1, Math.min(365, Number(body.days || 1)));
       const rec = await getKeyRecord(env, keyCode, true);
-      if (!rec) return jsonResp({ success: false, error: 'Không tìm thấy key' }, 404, request);
+      if (!rec) return jsonResp({ success: false, error: 'KhÃ´ng tÃ¬m tháº¥y key' }, 404, request);
       const nowSec = Math.floor(Date.now() / 1000);
       const base = Math.max(nowSec, Number(rec.expiresAt || nowSec));
       rec.expiresAt = base + addDays * 86400;
@@ -688,7 +688,7 @@ export default {
     }
 
     if (request.method === 'POST' && pathname === '/api/admin/history/reset') {
-      if (!(await verifyAdmin(request, env))) return jsonResp({ success: false, error: 'Chưa đăng nhập admin' }, 401, request);
+      if (!(await verifyAdmin(request, env))) return jsonResp({ success: false, error: 'ChÆ°a ÄÄng nháº­p admin' }, 401, request);
       const kv = getKv(env);
       if (kv) {
         let cursor = undefined;
@@ -700,31 +700,31 @@ export default {
       }
       memDb.realStore.clear();
       memDb.allDataCache.t = 0;
-      return jsonResp({ success: true, message: 'Đã xóa lịch sử đối soát' }, 200, request);
+      return jsonResp({ success: true, message: 'ÄÃ£ xÃ³a lá»ch sá»­ Äá»i soÃ¡t' }, 200, request);
     }
 
-    if (request.method === 'POST' && pathname === '/api/token') {
+    if (request.method === 'POST' && (pathname === '/api/token' || pathname === '/auth')) {
       const body = await request.json().catch(() => ({}));
       const keyCode = String(body.key || '').trim().toUpperCase();
       const deviceId = String(body.deviceId || '').trim() || ('ANON_' + randomHex(8));
       const clientHost = normalizeHost(body.domain || request.headers.get('X-Client-Host') || url.hostname);
       const keyRec = await getKeyRecord(env, keyCode, true);
       const nowSec = Math.floor(Date.now() / 1000);
-      if (!keyRec || keyRec.revoked) return jsonResp({ success: false, error: 'Key không tồn tại hoặc đã bị thu hồi' }, 404, request);
-      if (nowSec > Number(keyRec.expiresAt || 0)) return jsonResp({ success: false, error: 'Key đã hết hạn' }, 403, request);
+      if (!keyRec || keyRec.revoked) return jsonResp({ success: false, error: 'Key khÃ´ng tá»n táº¡i hoáº·c ÄÃ£ bá» thu há»i' }, 404, request);
+      if (nowSec > Number(keyRec.expiresAt || 0)) return jsonResp({ success: false, error: 'Key ÄÃ£ háº¿t háº¡n' }, 403, request);
       const workerHost = normalizeHost(url.hostname);
       const fwdHost = normalizeHost(request.headers.get('X-Forwarded-Host') || '');
       const allowedDom = String(keyRec.domain || '*').trim().toLowerCase();
       if (allowedDom && allowedDom !== '*') {
         if (!hostMatches(workerHost, allowedDom) && !hostMatches(clientHost, allowedDom) && !hostMatches(fwdHost, allowedDom)) {
-          return jsonResp({ success: false, error: `Key chỉ áp dụng cho tên miền ${keyRec.domain}` }, 403, request);
+          return jsonResp({ success: false, error: `Key chá» Ã¡p dá»¥ng cho tÃªn miá»n ${keyRec.domain}` }, 403, request);
         }
       }
       keyRec.devices = Array.isArray(keyRec.devices) ? keyRec.devices : [];
       const fp = await sha256Hex(`${deviceId}|${request.headers.get('User-Agent') || ''}`);
       if (!keyRec.devices.includes(fp)) {
         if (keyRec.devices.length >= Number(keyRec.maxDevices || 1)) {
-          return jsonResp({ success: false, error: `Key đã đạt giới hạn ${keyRec.maxDevices} thiết bị` }, 403, request);
+          return jsonResp({ success: false, error: `Key ÄÃ£ Äáº¡t giá»i háº¡n ${keyRec.maxDevices} thiáº¿t bá»` }, 403, request);
         }
         keyRec.devices.push(fp);
         memDb.keys.set(keyCode, { rec: keyRec, fetchedAt: Date.now() });
@@ -799,7 +799,7 @@ export default {
           }, tok, secret), 200, request);
         }
         const found = allData.find((x) => x.table.toUpperCase() === String(tb).toUpperCase());
-        if (!found) return jsonResp(await encryptAesGcm({ success: false, error: 'Không có bàn ' + tb }, tok, secret), 200, request);
+        if (!found) return jsonResp(await encryptAesGcm({ success: false, error: 'KhÃ´ng cÃ³ bÃ n ' + tb }, tok, secret), 200, request);
         return jsonResp(await encryptAesGcm({
           success: true, table: found.table, hands: found.built.hands,
           next_prediction: { du_doan: found.built.next.pick === 'B' ? 'BANKER' : 'PLAYER', code: found.built.next.pick, conf: found.built.next.conf, lot_hoa: !!found.built.next.lot_hoa },
