@@ -616,7 +616,7 @@ export default {
 
     if (pathname === '/health') {
       const list = await fetchUpstreamFeed(env, false);
-      return jsonResp({ status: 'ok', runtime: 'cloudflare-worker', version: 'v12', kv: !!getKv(env), tables: list.length }, 200, request);
+      return jsonResp({ status: 'ok', runtime: 'cloudflare-worker', version: 'v13', historyBadges: false, kv: !!getKv(env), tables: list.length }, 200, request);
     }
 
     if (request.method === 'POST' && pathname === '/api/admin/login') {
@@ -869,14 +869,9 @@ export default {
             confidence: x.built.next ? x.built.next.conf : 0,
             lot_hoa: !!(x.built.next && x.built.next.lot_hoa),
             pending_round: x.built.next ? x.built.next.round : null,
-            status: (x.built.next && x.built.next.status === 'PENDING') ? 'PENDING' : (x.built.hands && x.built.hands[0] ? (x.built.hands[0].dung === true ? 'CORRECT' : (x.built.hands[0].dung === false ? 'WRONG' : 'TIE')) : 'PENDING'),
-            status_label: (x.built.next && x.built.next.status === 'PENDING') ? '⏳' : (x.built.hands && x.built.hands[0] ? (x.built.hands[0].dung === true ? '✓' : (x.built.hands[0].dung === false ? '✕' : 'H')) : '⏳'),
-            last_settled: (x.built.hands && x.built.hands[0]) ? {
-              round: x.built.hands[0].van,
-              pick: x.built.hands[0].du_doan,
-              result: x.built.hands[0].ket_qua,
-              label: x.built.hands[0].dung === true ? '✓' : (x.built.hands[0].dung === false ? '✕' : 'H')
-            } : null
+            status: 'PENDING',
+            status_label: '⏳',
+            last_settled: null
           }))
         }, tok, secret), 200, request);
       }
@@ -884,7 +879,7 @@ export default {
       if (pathname === '/api/thongke') {
         return jsonResp(await encryptAesGcm({
           data: allData.map((x) => ({
-            table: x.table, hands: x.built.hands,
+            table: x.table, hands: [],
             next_prediction: { du_doan: (x.built.next && x.built.next.pick === 'B') ? 'BANKER' : 'PLAYER', code: x.built.next.pick, conf: x.built.next.conf, lot_hoa: !!x.built.next.lot_hoa },
             accuracy: x.built.accuracy, correct: x.built.correct, wrong: x.built.wrong, evaluated: x.built.evaluated
           }))
@@ -897,7 +892,7 @@ export default {
           return jsonResp(await encryptAesGcm({
             success: true,
             data: allData.map((x) => ({
-              table: x.table, hands: x.built.hands,
+              table: x.table, hands: [],
               next_prediction: { du_doan: (x.built.next && x.built.next.pick === 'B') ? 'BANKER' : 'PLAYER', code: x.built.next.pick, conf: x.built.next.conf, lot_hoa: !!x.built.next.lot_hoa },
               accuracy: x.built.accuracy, correct: x.built.correct, wrong: x.built.wrong, evaluated_hands: x.built.evaluated
             }))
