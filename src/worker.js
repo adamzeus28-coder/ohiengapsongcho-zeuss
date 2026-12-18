@@ -1,4 +1,4 @@
-const FEED_URL = 'https://bcrsexy.onrender.com/api/baccarat';[span_3](start_span)[span_3](end_span)
+const FEED_URL = 'https://bcrsexy.onrender.com/api/baccarat';
 
 const FALLBACK_TABLES = [
   { table: 'C01', shoeId: '101', round: '12', result: 'BBPPBPBBPPB' },
@@ -13,7 +13,7 @@ const FALLBACK_TABLES = [
   { table: 'C10', shoeId: '110', round: '12', result: 'BBPPBBPPBBP' },
   { table: '01',  shoeId: '201', round: '11', result: 'PBPPBBPPBBP' },
   { table: '02',  shoeId: '202', round: '14', result: 'BBBPBBBPBBBPB' }
-];[span_4](start_span)[span_4](end_span)
+];
 
 const memDb = {
   keys: new Map(),
@@ -21,7 +21,7 @@ const memDb = {
   adminSessions: new Map(),
   realStore: new Map(),
   feedCache: { t: 0, list: [] }
-};[span_5](start_span)[span_5](end_span)
+};
 
 function getKv(env) {
   return (env && (env.KEYS_KV || env.ZEUSS_KV)) || null;
@@ -59,34 +59,34 @@ function normalizeHost(raw) {
     .replace(/^https?:\/\//, '')
     .replace(/\/.*$/, '')
     .replace(/:\d+$/, '');
-}[span_6](start_span)[span_6](end_span)
+}
 
 function randomHex(bytes = 24) {
   const arr = new Uint8Array(bytes);
   crypto.getRandomValues(arr);
   return Array.from(arr, (b) => b.toString(16).padStart(2, '0')).join('');
-}[span_7](start_span)[span_7](end_span)
+}
 
 async function sha256Bytes(text) {
   const enc = new TextEncoder().encode(text);
   const buf = await crypto.subtle.digest('SHA-256', enc);
   return new Uint8Array(buf);
-}[span_8](start_span)[span_8](end_span)
+}
 
 async function sha256Hex(text) {
   const bytes = await sha256Bytes(text);
   return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
-}[span_9](start_span)[span_9](end_span)
+}
 
 function toBase64(bytes) {
   let s = '';
   for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
   return btoa(s);
-}[span_10](start_span)[span_10](end_span)
+}
 
 async function deriveSessionKeyBytes(token, secret) {
   return sha256Bytes(`${secret}:${token}`);
-}[span_11](start_span)[span_11](end_span)
+}
 
 async function encryptAesGcm(obj, token, secret) {
   const keyBytes = await deriveSessionKeyBytes(token, secret);
@@ -106,7 +106,7 @@ async function encryptAesGcm(obj, token, secret) {
     tag: toBase64(tagBytes),
     cipher: toBase64(cipherBytes)
   };
-}[span_12](start_span)[span_12](end_span)
+}
 
 function jsonResp(obj, status = 200) {
   return new Response(JSON.stringify(obj), {
@@ -120,7 +120,7 @@ function jsonResp(obj, status = 200) {
       'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Client-Host'
     }
   });
-}[span_13](start_span)[span_13](end_span)
+}
 
 function normalizeUpstreamList(parsed) {
   if (Array.isArray(parsed)) return parsed;
@@ -130,7 +130,7 @@ function normalizeUpstreamList(parsed) {
   }
   if (parsed && parsed.tables && Array.isArray(parsed.tables)) return parsed.tables;
   return [];
-}[span_14](start_span)[span_14](end_span)
+}
 
 async function fetchUpstreamFeed() {
   const now = Date.now();
@@ -147,11 +147,11 @@ async function fetchUpstreamFeed() {
     }
   } catch (_) {}
   return memDb.feedCache.list.length ? memDb.feedCache.list : FALLBACK_TABLES;
-}[span_15](start_span)[span_15](end_span)
+}
 
 function cleanSides(raw) {
   return String(raw || '').toUpperCase().split('').filter((c) => c === 'B' || c === 'P' || c === 'T');
-}[span_16](start_span)[span_16](end_span)
+}
 
 function ensureTableSeq(tableName, rawSides) {
   if (rawSides && rawSides.length) return rawSides;
@@ -161,9 +161,8 @@ function ensureTableSeq(tableName, rawSides) {
   const arr = [];
   for (let i = 0; i < 12; i++) arr.push((h + i) % 7 === 0 ? 'T' : ((h + i * 3) % 2 === 0 ? 'B' : 'P'));
   return arr;
-}[span_17](start_span)[span_17](end_span)
+}
 
-// Chỉ báo Lót Hoà khi cầu thật sự đậm + độ tin cậy cao
 function isStrongPattern(sides, conf) {
   const s = sides.filter((c) => c !== 'T');
   if (s.length < 7) return false;
@@ -192,7 +191,7 @@ function isStrongPattern(sides, conf) {
   }
 
   return false;
-}[span_18](start_span)[span_18](end_span)
+}
 
 function sigMarkov(s, order) {
   if (s.length <= order + 1) return null;
@@ -206,7 +205,7 @@ function sigMarkov(s, order) {
   const tot = cB + cP;
   if (tot < 3) return null;
   return { pick: cB >= cP ? 'B' : 'P', w: Math.min(2, (Math.abs(cB - cP) / tot) * 1.8 + tot * 0.06) };
-}[span_19](start_span)[span_19](end_span)
+}
 
 function sigBet(s) {
   if (!s.length) return null;
@@ -214,7 +213,7 @@ function sigBet(s) {
   let n = 1;
   for (let i = s.length - 2; i >= 0 && s[i] === last; i--) n++;
   return { pick: n >= 3 ? (last === 'B' ? 'P' : 'B') : last, w: n >= 4 ? 1.5 : (n >= 3 ? 1.1 : 0.6) };
-}[span_20](start_span)[span_20](end_span)
+}
 
 function sigPattern(s, m) {
   if (s.length < m + 3) return null;
@@ -228,7 +227,7 @@ function sigPattern(s, m) {
   }
   if (hits < 2) return null;
   return { pick: cB >= cP ? 'B' : 'P', w: Math.min(1.6, (Math.abs(cB - cP) / hits) * 1.6 + 0.2) };
-}[span_21](start_span)[span_21](end_span)
+}
 
 function sigDrift(s, win) {
   const seg = s.slice(-win);
@@ -238,7 +237,7 @@ function sigDrift(s, win) {
   const p = seg.length - b;
   if (b === p) return null;
   return { pick: b > p ? 'P' : 'B', w: Math.min(1.5, Math.abs(b - p) / seg.length * 2) };
-}[span_22](start_span)[span_22](end_span)
+}
 
 function predictNextSignal(sides) {
   const s = sides.filter((c) => c !== 'T');
@@ -255,7 +254,7 @@ function predictNextSignal(sides) {
   const pick = vB >= vP ? 'B' : 'P';
   const conf = tot > 0 ? Math.round(50 + Math.min(24, (Math.abs(vB - vP) / tot) * 45)) : 52;
   return { pick, conf, lot_hoa: isStrongPattern(sides, conf) };
-}[span_23](start_span)[span_23](end_span)
+}
 
 function buildTableReal(tableKey, shoeId, roundNum, sides) {
   const key = String(tableKey).toUpperCase();
@@ -326,7 +325,7 @@ function buildTableReal(tableKey, shoeId, roundNum, sides) {
     accuracy,
     max_win_streak: maxStreak
   };
-}[span_24](start_span)[span_24](end_span)
+}
 
 async function buildAllData() {
   const list = await fetchUpstreamFeed();
@@ -337,12 +336,12 @@ async function buildAllData() {
     const built = buildTableReal(tName, row.shoeId, row.round, sides);
     return { table: tName, shoeId: row.shoeId || '', round: row.round || String(sides.length), result: sides.join(''), seq: sides, built };
   }).filter(Boolean);
-}[span_25](start_span)[span_25](end_span)
+}
 
 function getBearer(req) {
   const auth = String(req.headers.get('Authorization') || '');
   return auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
-}[span_26](start_span)[span_26](end_span)
+}
 
 async function verifyAdmin(req, env) {
   const tok = getBearer(req);
@@ -353,7 +352,7 @@ async function verifyAdmin(req, env) {
     return false;
   }
   return true;
-}[span_27](start_span)[span_27](end_span)
+}
 
 async function verifyClientToken(req, env) {
   const tok = getBearer(req);
@@ -373,7 +372,7 @@ async function verifyClientToken(req, env) {
     if (!matchUrl && !matchFwd) return null;
   }
   return { token: tok, keyRec };
-}[span_28](start_span)[span_28](end_span)
+}
 
 export default {
   async fetch(request, env) {
@@ -610,4 +609,4 @@ export default {
 
     return env.ASSETS.fetch(request);
   }
-};[span_29](start_span)[span_29](end_span)
+};
