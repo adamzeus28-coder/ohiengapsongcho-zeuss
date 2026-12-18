@@ -30,7 +30,7 @@ function getKv(env) {
 function kvGetJson(env, k, fallback = null) {
   const kv = getKv(env);
   if (kv) {
-    return kv.get(k, { type: 'json' }).then((v) => (v === null ? fallback : v));
+    return kv.get(k, { type: 'json' }).then((v) => (v === null ? fallback : v)).catch(() => fallback);
   }
   return Promise.resolve(fallback);
 }
@@ -38,18 +38,29 @@ function kvGetJson(env, k, fallback = null) {
 function kvPutJson(env, k, val, ttlSec) {
   const kv = getKv(env);
   if (kv) {
-    const opts = ttlSec && ttlSec > 0 ? { expirationTtl: Math.floor(ttlSec) } : undefined;
-    return kv.put(k, JSON.stringify(val), opts);
+    const opts = ttlSec && ttlSec > 0 ? { expirationTtl: Math.max(60, Math.floor(ttlSec)) } : undefined;
+    return kv.put(k, JSON.stringify(val), opts).catch(() => {});
   }
   return Promise.resolve();
 }
 
-function kvListKeys(env) {
+function kvDelete(env, k) {
   const kv = getKv(env);
-  if (kv) {
-    return kv.list({ prefix: 'key:' }).then((res) => (res.keys || []).map((x) => x.name));
-  }
-  return Promise.resolve(Array.from(memDb.keys.keys()).map((k) => 'key:' + k));
+  if (kv) return kv.delete(k).catch(() => {});
+  return Promise.resolve();
+}
+
+async function kvListAllKeys(env) {
+  const kv = getKv(env);
+  if (!kv) return Array.from(memDb.keys.keys()).map((k) => 'key:' + k);
+  const out = [];
+  let cursor = undefined;
+  do {
+    const page = await kv.list({ prefix: 'key:', cursor });
+    for (const item of (page.keys || [])) out.push(item.name);
+    cursor = page.list_complete ? undefined : page.cursor;
+  } while (cursor);
+  return out;
 }
 
 function normalizeHost(raw) {
@@ -59,6 +70,14 @@ function normalizeHost(raw) {
     .replace(/^https?:\/\//, '')
     .replace(/\/.*$/, '')
     .replace(/:\d+$/, '');
+}
+
+function hostMatches(candidate, allowed) {
+  const c = normalizeHost(candidate);
+  const a = normalizeHost(allowed);
+  if (!a || a === '*') return true;
+  if (!c) return false;
+  return c === a || c.endsWith('.' + a);
 }
 
 function randomHex(bytes = 24) {
@@ -108,16 +127,24 @@ async function encryptAesGcm(obj, token, secret) {
   };
 }
 
-function jsonResp(obj, status = 200) {
+function corsHeaders(request) {
+  const origin = request ? (request.headers.get('Origin') || '*') : '*';
+  return {
+    'Access-Control-Allow-Origin': origin === 'null' ? '*' : origin,
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Client-Host, X-Forwarded-Host',
+    'Vary': 'Origin'
+  };
+}
+
+function jsonResp(obj, status = 200, request = null) {
   return new Response(JSON.stringify(obj), {
     status,
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': 'no-store',
       'X-Content-Type-Options': 'nosniff',
-      'Access-Control-Allow-Origin': '*',
-      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Client-Host'
+      ...corsHeaders(request)
     }
   });
 }
@@ -132,13 +159,21 @@ function normalizeUpstreamList(parsed) {
   return [];
 }
 
-async function fetchUpstreamFeed() {
+async function fetchUpstreamFeed(env, force = false) {
   const now = Date.now();
-  if (memDb.feedCache.list.length && now - memDb.feedCache.t < 3500) {
+  const feedUrl = (env && env.FEED_URL) || FEED_URL;
+  if (!force && memDb.feedCache.list.length && now - memDb.feedCache.t < 3500) {
     return memDb.feedCache.list;
   }
   try {
-    const res = await fetch(`${FEED_URL}?_t=${now}`, { cache: 'no-store' });
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 6000);
+    const res = await fetch(`${feedUrl}?_t=${now}`, {
+      headers: { 'Cache-Control': 'no-store', 'Accept': 'application/json' },
+      signal: controller.signal
+    });
+    clearTimeout(timer);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const parsed = await res.json();
     const list = normalizeUpstreamList(parsed).filter((r) => r && (r.table || r.name || r.id));
     if (list.length) {
@@ -396,8 +431,8 @@ async function buildTableReal(env, tableKey, shoeId, roundNum, sides, isFallback
   };
 }
 
-async function buildAllData(env) {
-  const list = await fetchUpstreamFeed();
+async function buildAllData(env, force = false) {
+  const list = await fetchUpstreamFeed(env, force);
   const rows = (list || []).map((row) => {
     const tName = String(row.table || row.name || row.id || '').trim();
     if (!tName) return null;
@@ -427,82 +462,110 @@ function getBearer(req) {
 async function verifyAdmin(req, env) {
   const tok = getBearer(req);
   if (!tok) return false;
-  const exp = await kvGetJson(env, 'adm:' + tok, memDb.adminSessions.get(tok) || 0);
-  if (!exp || Date.now() > Number(exp)) {
+  const memExp = memDb.adminSessions.get(tok) || 0;
+  const kvExp = await kvGetJson(env, 'adm:' + tok, 0);
+  const exp = Math.max(Number(memExp || 0), Number(kvExp || 0));
+  if (!exp || Date.now() > exp) {
     memDb.adminSessions.delete(tok);
+    await kvDelete(env, 'adm:' + tok);
     return false;
   }
   return true;
 }
 
+async function getKeyRecord(env, keyCode) {
+  const code = String(keyCode || '').trim().toUpperCase();
+  if (!code) return null;
+  const kvRec = await kvGetJson(env, 'key:' + code, null);
+  if (kvRec) {
+    memDb.keys.set(code, kvRec);
+    return kvRec;
+  }
+  return memDb.keys.get(code) || null;
+}
+
+async function getTokenRecord(env, tok) {
+  if (!tok) return null;
+  const kvRec = await kvGetJson(env, 'tok:' + tok, null);
+  if (kvRec) {
+    memDb.tokens.set(tok, kvRec);
+    return kvRec;
+  }
+  return memDb.tokens.get(tok) || null;
+}
+
 async function verifyClientToken(req, env) {
   const tok = getBearer(req);
   if (!tok) return null;
-  const rec = await kvGetJson(env, 'tok:' + tok, memDb.tokens.get(tok) || null);
+  const rec = await getTokenRecord(env, tok);
   if (!rec) return null;
   const nowSec = Math.floor(Date.now() / 1000);
-  if (nowSec > rec.expiresAt) return null;
-  const keyRec = await kvGetJson(env, 'key:' + rec.key, memDb.keys.get(rec.key) || null);
-  if (!keyRec || keyRec.revoked || nowSec > keyRec.expiresAt) return null;
+  if (nowSec > Number(rec.expiresAt || 0)) return null;
+  const keyRec = await getKeyRecord(env, rec.key);
+  if (!keyRec || keyRec.revoked || nowSec > Number(keyRec.expiresAt || 0)) return null;
   const urlHost = normalizeHost(new URL(req.url).hostname);
   const fwdHost = normalizeHost(req.headers.get('X-Forwarded-Host') || req.headers.get('X-Client-Host') || '');
   const allowed = String(keyRec.domain || '*').trim().toLowerCase();
   if (allowed && allowed !== '*') {
-    const matchUrl = urlHost && (urlHost === allowed || urlHost.endsWith('.' + allowed));
-    const matchFwd = fwdHost && (fwdHost === allowed || fwdHost.endsWith('.' + allowed));
-    if (!matchUrl && !matchFwd) return null;
+    if (!hostMatches(urlHost, allowed) && !hostMatches(fwdHost, allowed)) return null;
   }
   return { token: tok, keyRec };
+}
+
+function serveAsset(request, env, pathOrUrl) {
+  if (!env || !env.ASSETS || typeof env.ASSETS.fetch !== 'function') {
+    return jsonResp({ success: false, error: 'ASSETS binding missing' }, 500, request);
+  }
+  const target = pathOrUrl instanceof Request ? pathOrUrl : new Request(pathOrUrl, request);
+  return env.ASSETS.fetch(target);
 }
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const pathname = url.pathname;
-    const adminUser = env.ADMIN_USER || 'zeuss';
-    const adminPass = env.ADMIN_PASS || 'cskhzeuss9';
-    const secret = env.MASTER_KEY_SECRET || 'ZEUSS_MASTER_KEY_2026_SECRET';
+    const adminUser = (env && env.ADMIN_USER) || 'zeuss';
+    const adminPass = (env && env.ADMIN_PASS) || 'cskhzeuss9';
+    const secret = (env && env.MASTER_KEY_SECRET) || 'ZEUSS_MASTER_KEY_2026_SECRET';
 
     if (request.method === 'OPTIONS') {
       return new Response(null, {
         status: 204,
         headers: {
-          'Access-Control-Allow-Origin': '*',
-          'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-          'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Client-Host',
+          ...corsHeaders(request),
           'Access-Control-Max-Age': '86400'
         }
       });
     }
 
     if (pathname === '/taokey' || pathname === '/taokey.html') {
-      return env.ASSETS.fetch(new Request(new URL('/taokey.html', url.origin), request));
+      return serveAsset(request, env, new URL('/taokey.html', url.origin));
     }
 
     if (pathname === '/health') {
-      const list = await fetchUpstreamFeed();
-      return jsonResp({ status: 'ok', runtime: 'cloudflare-worker', kv: !!getKv(env), tables: list.length });
+      const list = await fetchUpstreamFeed(env, false);
+      return jsonResp({ status: 'ok', runtime: 'cloudflare-worker', kv: !!getKv(env), tables: list.length }, 200, request);
     }
 
     if (request.method === 'POST' && pathname === '/api/admin/login') {
       const body = await request.json().catch(() => ({}));
       if (String(body.username || '').trim() !== adminUser || String(body.password || '') !== adminPass) {
-        return jsonResp({ success: false, error: 'Sai tài khoản hoặc mật khẩu admin' }, 401);
+        return jsonResp({ success: false, error: 'Sai tÃ i khoáº£n hoáº·c máº­t kháº©u admin' }, 401, request);
       }
       const adminToken = 'ADM-' + randomHex(24);
       const expMs = Date.now() + 12 * 3600 * 1000;
       memDb.adminSessions.set(adminToken, expMs);
       await kvPutJson(env, 'adm:' + adminToken, expMs, 12 * 3600);
-      return jsonResp({ success: true, adminToken, domain: normalizeHost(url.hostname) });
+      return jsonResp({ success: true, adminToken, domain: normalizeHost(url.hostname) }, 200, request);
     }
 
     if (request.method === 'GET' && pathname === '/api/admin/keys') {
-      if (!(await verifyAdmin(request, env))) return jsonResp({ success: false, error: 'Chưa đăng nhập admin' }, 401);
-      const names = await kvListKeys(env);
+      if (!(await verifyAdmin(request, env))) return jsonResp({ success: false, error: 'ChÆ°a ÄÄng nháº­p admin' }, 401, request);
+      const names = await kvListAllKeys(env);
       const keys = [];
       for (const name of names) {
         const code = name.slice(4);
-        const k = await kvGetJson(env, name, memDb.keys.get(code) || null);
+        const k = await getKeyRecord(env, code);
         if (!k) continue;
         keys.push({
           key: k.key, domain: k.domain, durationDays: k.durationDays,
@@ -510,11 +573,11 @@ export default {
           expiresAt: k.expiresAt, revoked: !!k.revoked
         });
       }
-      return jsonResp({ success: true, keys });
+      return jsonResp({ success: true, keys }, 200, request);
     }
 
     if (request.method === 'POST' && pathname === '/api/admin/keys') {
-      if (!(await verifyAdmin(request, env))) return jsonResp({ success: false, error: 'Chưa đăng nhập admin' }, 401);
+      if (!(await verifyAdmin(request, env))) return jsonResp({ success: false, error: 'ChÆ°a ÄÄng nháº­p admin' }, 401, request);
       const body = await request.json().catch(() => ({}));
       const domain = normalizeHost(body.domain || '*');
       const durationDays = Math.max(1, Math.min(365, Number(body.durationDays || 1)));
@@ -532,61 +595,65 @@ export default {
       };
       memDb.keys.set(keyCode, rec);
       await kvPutJson(env, 'key:' + keyCode, rec, durationDays * 86400 + 60);
-      return jsonResp({ success: true, key: rec });
+      return jsonResp({ success: true, key: rec }, 200, request);
     }
 
     if (request.method === 'POST' && pathname === '/api/admin/keys/revoke') {
-      if (!(await verifyAdmin(request, env))) return jsonResp({ success: false, error: 'Chưa đăng nhập admin' }, 401);
+      if (!(await verifyAdmin(request, env))) return jsonResp({ success: false, error: 'ChÆ°a ÄÄng nháº­p admin' }, 401, request);
       const body = await request.json().catch(() => ({}));
       const keyCode = String(body.key || '').trim().toUpperCase();
-      const rec = await kvGetJson(env, 'key:' + keyCode, memDb.keys.get(keyCode) || null);
+      const rec = await getKeyRecord(env, keyCode);
       if (rec) {
         rec.revoked = true;
         memDb.keys.set(keyCode, rec);
-        const ttl = Math.max(60, rec.expiresAt - Math.floor(Date.now() / 1000));
+        const ttl = Math.max(60, Number(rec.expiresAt || 0) - Math.floor(Date.now() / 1000));
         await kvPutJson(env, 'key:' + keyCode, rec, ttl);
       }
-      return jsonResp({ success: true });
+      return jsonResp({ success: true }, 200, request);
     }
 
     if (request.method === 'POST' && pathname === '/api/admin/keys/reset-devices') {
-      if (!(await verifyAdmin(request, env))) return jsonResp({ success: false, error: 'Chưa đăng nhập admin' }, 401);
+      if (!(await verifyAdmin(request, env))) return jsonResp({ success: false, error: 'ChÆ°a ÄÄng nháº­p admin' }, 401, request);
       const body = await request.json().catch(() => ({}));
       const keyCode = String(body.key || '').trim().toUpperCase();
-      const rec = await kvGetJson(env, 'key:' + keyCode, memDb.keys.get(keyCode) || null);
-      if (!rec) return jsonResp({ success: false, error: 'Không tìm thấy key' }, 404);
+      const rec = await getKeyRecord(env, keyCode);
+      if (!rec) return jsonResp({ success: false, error: 'KhÃ´ng tÃ¬m tháº¥y key' }, 404, request);
       rec.devices = [];
       memDb.keys.set(keyCode, rec);
-      const ttl = Math.max(60, rec.expiresAt - Math.floor(Date.now() / 1000));
+      const ttl = Math.max(60, Number(rec.expiresAt || 0) - Math.floor(Date.now() / 1000));
       await kvPutJson(env, 'key:' + keyCode, rec, ttl);
-      return jsonResp({ success: true, key: rec });
+      return jsonResp({ success: true, key: rec }, 200, request);
     }
 
     if (request.method === 'POST' && pathname === '/api/admin/keys/extend') {
-      if (!(await verifyAdmin(request, env))) return jsonResp({ success: false, error: 'Chưa đăng nhập admin' }, 401);
+      if (!(await verifyAdmin(request, env))) return jsonResp({ success: false, error: 'ChÆ°a ÄÄng nháº­p admin' }, 401, request);
       const body = await request.json().catch(() => ({}));
       const keyCode = String(body.key || '').trim().toUpperCase();
       const addDays = Math.max(1, Math.min(365, Number(body.days || 1)));
-      const rec = await kvGetJson(env, 'key:' + keyCode, memDb.keys.get(keyCode) || null);
-      if (!rec) return jsonResp({ success: false, error: 'Không tìm thấy key' }, 404);
+      const rec = await getKeyRecord(env, keyCode);
+      if (!rec) return jsonResp({ success: false, error: 'KhÃ´ng tÃ¬m tháº¥y key' }, 404, request);
       const nowSec = Math.floor(Date.now() / 1000);
       const base = Math.max(nowSec, Number(rec.expiresAt || nowSec));
       rec.expiresAt = base + addDays * 86400;
       rec.durationDays = Number(rec.durationDays || 1) + addDays;
       memDb.keys.set(keyCode, rec);
       await kvPutJson(env, 'key:' + keyCode, rec, Math.max(60, rec.expiresAt - nowSec));
-      return jsonResp({ success: true, key: rec });
+      return jsonResp({ success: true, key: rec }, 200, request);
     }
 
     if (request.method === 'POST' && pathname === '/api/admin/history/reset') {
-      if (!(await verifyAdmin(request, env))) return jsonResp({ success: false, error: 'Chưa đăng nhập admin' }, 401);
+      if (!(await verifyAdmin(request, env))) return jsonResp({ success: false, error: 'ChÆ°a ÄÄng nháº­p admin' }, 401, request);
       const kv = getKv(env);
       if (kv) {
-        const listed = await kv.list({ prefix: 'hist:' });
-        for (const k of (listed.keys || [])) await kv.delete(k.name);
+        let cursor = undefined;
+        do {
+          const listed = await kv.list({ prefix: 'hist:', cursor });
+          for (const k of (listed.keys || [])) await kv.delete(k.name);
+          cursor = listed.list_complete ? undefined : listed.cursor;
+        } while (cursor);
       }
       memDb.realStore.clear();
-      return jsonResp({ success: true, message: 'Đã xóa lịch sử đối soát' });
+      return jsonResp({ success: true, message: 'ÄÃ£ xÃ³a lá»ch sá»­ Äá»i soÃ¡t' }, 200, request);
     }
 
     if (request.method === 'POST' && pathname === '/api/token') {
@@ -594,47 +661,45 @@ export default {
       const keyCode = String(body.key || '').trim().toUpperCase();
       const deviceId = String(body.deviceId || '').trim() || ('ANON_' + randomHex(8));
       const clientHost = normalizeHost(body.domain || request.headers.get('X-Client-Host') || url.hostname);
-      const keyRec = await kvGetJson(env, 'key:' + keyCode, memDb.keys.get(keyCode) || null);
+      const keyRec = await getKeyRecord(env, keyCode);
       const nowSec = Math.floor(Date.now() / 1000);
-      if (!keyRec || keyRec.revoked) return jsonResp({ success: false, error: 'Key không tồn tại hoặc đã bị thu hồi' }, 404);
-      if (nowSec > keyRec.expiresAt) return jsonResp({ success: false, error: 'Key đã hết hạn' }, 403);
+      if (!keyRec || keyRec.revoked) return jsonResp({ success: false, error: 'Key khÃ´ng tá»n táº¡i hoáº·c ÄÃ£ bá» thu há»i' }, 404, request);
+      if (nowSec > Number(keyRec.expiresAt || 0)) return jsonResp({ success: false, error: 'Key ÄÃ£ háº¿t háº¡n' }, 403, request);
       const workerHost = normalizeHost(url.hostname);
       const fwdHost = normalizeHost(request.headers.get('X-Forwarded-Host') || '');
       const allowedDom = String(keyRec.domain || '*').trim().toLowerCase();
       if (allowedDom && allowedDom !== '*') {
-        const okWorker = workerHost && (workerHost === allowedDom || workerHost.endsWith('.' + allowedDom));
-        const okClient = clientHost && (clientHost === allowedDom || clientHost.endsWith('.' + allowedDom));
-        const okFwd = fwdHost && (fwdHost === allowedDom || fwdHost.endsWith('.' + allowedDom));
-        if (!okWorker && !okClient && !okFwd) {
-          return jsonResp({ success: false, error: `Key chỉ áp dụng cho tên miền ${keyRec.domain}` }, 403);
+        if (!hostMatches(workerHost, allowedDom) && !hostMatches(clientHost, allowedDom) && !hostMatches(fwdHost, allowedDom)) {
+          return jsonResp({ success: false, error: `Key chá» Ã¡p dá»¥ng cho tÃªn miá»n ${keyRec.domain}` }, 403, request);
         }
       }
       keyRec.devices = Array.isArray(keyRec.devices) ? keyRec.devices : [];
       const fp = await sha256Hex(`${deviceId}|${request.headers.get('User-Agent') || ''}`);
       if (!keyRec.devices.includes(fp)) {
-        if (keyRec.devices.length >= keyRec.maxDevices) {
-          return jsonResp({ success: false, error: `Key đã đạt giới hạn ${keyRec.maxDevices} thiết bị` }, 403);
+        if (keyRec.devices.length >= Number(keyRec.maxDevices || 1)) {
+          return jsonResp({ success: false, error: `Key ÄÃ£ Äáº¡t giá»i háº¡n ${keyRec.maxDevices} thiáº¿t bá»` }, 403, request);
         }
         keyRec.devices.push(fp);
         memDb.keys.set(keyCode, keyRec);
-        await kvPutJson(env, 'key:' + keyCode, keyRec, Math.max(60, keyRec.expiresAt - nowSec));
+        await kvPutJson(env, 'key:' + keyCode, keyRec, Math.max(60, Number(keyRec.expiresAt) - nowSec));
       }
       const token = 'TOK_' + randomHex(24);
       const aesKey = toBase64(await deriveSessionKeyBytes(token, secret));
-      const tokRec = { key: keyCode, expiresAt: keyRec.expiresAt };
+      const tokRec = { key: keyCode, expiresAt: Number(keyRec.expiresAt) };
       memDb.tokens.set(token, tokRec);
-      await kvPutJson(env, 'tok:' + token, tokRec, Math.max(60, keyRec.expiresAt - nowSec));
+      await kvPutJson(env, 'tok:' + token, tokRec, Math.max(60, Number(keyRec.expiresAt) - nowSec));
       return jsonResp({
         success: true, token, aesKey,
         domain: keyRec.domain, durationDays: keyRec.durationDays,
         maxDevices: keyRec.maxDevices, expiresAt: keyRec.expiresAt
-      });
+      }, 200, request);
     }
 
     if (pathname.startsWith('/api/')) {
       const auth = await verifyClientToken(request, env);
-      if (!auth) return jsonResp({ success: false, error: 'Unauthorized' }, 401);
-      const allData = await buildAllData(env);
+      if (!auth) return jsonResp({ success: false, error: 'Unauthorized' }, 401, request);
+      const force = url.searchParams.get('force') === '1';
+      const allData = await buildAllData(env, force);
       const tok = auth.token;
 
       if (pathname === '/api/summary') {
@@ -646,7 +711,7 @@ export default {
         const strongTables = allData.filter((x) => x.built.next && x.built.next.lot_hoa).map((x) => x.table);
         return jsonResp(await encryptAesGcm({
           success: true, totalTables, totalEval, totalCorrect, totalWrong, avgAcc, strongTables
-        }, tok, secret));
+        }, tok, secret), 200, request);
       }
 
       if (pathname === '/api/dudoan') {
@@ -657,7 +722,7 @@ export default {
             du_doan: x.built.next.pick === 'B' ? 'BANKER' : 'PLAYER',
             confidence: x.built.next.conf, lot_hoa: !!x.built.next.lot_hoa
           }))
-        }, tok, secret));
+        }, tok, secret), 200, request);
       }
 
       if (pathname === '/api/thongke') {
@@ -667,7 +732,7 @@ export default {
             next_prediction: { du_doan: x.built.next.pick === 'B' ? 'BANKER' : 'PLAYER', code: x.built.next.pick, conf: x.built.next.conf, lot_hoa: !!x.built.next.lot_hoa },
             accuracy: x.built.accuracy, correct: x.built.correct, wrong: x.built.wrong, evaluated: x.built.evaluated
           }))
-        }, tok, secret));
+        }, tok, secret), 200, request);
       }
 
       if (pathname === '/api/history') {
@@ -680,19 +745,19 @@ export default {
               next_prediction: { du_doan: x.built.next.pick === 'B' ? 'BANKER' : 'PLAYER', code: x.built.next.pick, conf: x.built.next.conf, lot_hoa: !!x.built.next.lot_hoa },
               accuracy: x.built.accuracy, correct: x.built.correct, wrong: x.built.wrong, evaluated_hands: x.built.evaluated
             }))
-          }, tok, secret));
+          }, tok, secret), 200, request);
         }
         const found = allData.find((x) => x.table.toUpperCase() === String(tb).toUpperCase());
-        if (!found) return jsonResp(await encryptAesGcm({ success: false, error: 'Không có bàn ' + tb }, tok, secret));
+        if (!found) return jsonResp(await encryptAesGcm({ success: false, error: 'KhÃ´ng cÃ³ bÃ n ' + tb }, tok, secret), 200, request);
         return jsonResp(await encryptAesGcm({
           success: true, table: found.table, hands: found.built.hands,
           next_prediction: { du_doan: found.built.next.pick === 'B' ? 'BANKER' : 'PLAYER', code: found.built.next.pick, conf: found.built.next.conf, lot_hoa: !!found.built.next.lot_hoa },
           accuracy: found.built.accuracy, correct: found.built.correct, wrong: found.built.wrong,
           evaluated_hands: found.built.evaluated, max_win_streak: found.built.max_win_streak, ties: found.built.ties
-        }, tok, secret));
+        }, tok, secret), 200, request);
       }
     }
 
-    return env.ASSETS.fetch(request);
+    return serveAsset(request, env, request);
   }
 };
