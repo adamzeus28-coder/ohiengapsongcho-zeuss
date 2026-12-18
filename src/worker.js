@@ -1,23 +1,8 @@
 const FEED_URL = 'https://bcrsexy.onrender.com/api/baccarat';
 
-const FALLBACK_TABLES = [
-  { table: 'C01', shoeId: '101', round: '12', result: 'BBPPBPBBPPB' },
-  { table: 'C02', shoeId: '102', round: '14', result: 'PPBBPPBBPPP' },
-  { table: 'C03', shoeId: '103', round: '10', result: 'BPBPBPBBPP' },
-  { table: 'C04', shoeId: '104', round: '16', result: 'BBBBPPBBPPBPT' },
-  { table: 'C05', shoeId: '105', round: '11', result: 'PPPPBBPPBB' },
-  { table: 'C06', shoeId: '106', round: '15', result: 'BBPBPPBBPPBPB' },
-  { table: 'C07', shoeId: '107', round: '09', result: 'PPBBPBPBP' },
-  { table: 'C08', shoeId: '108', round: '13', result: 'BPBBPPBBPPBB' },
-  { table: 'C09', shoeId: '109', round: '18', result: 'PPBBPPBBPPBBPP' },
-  { table: 'C10', shoeId: '110', round: '12', result: 'BBPPBBPPBBP' },
-  { table: '01',  shoeId: '201', round: '11', result: 'PBPPBBPPBBP' },
-  { table: '02',  shoeId: '202', round: '14', result: 'BBBPBBBPBBBPB' }
-];
-
-
-const LOGIN_HTML = '<!doctype html>\n<html lang="vi">\n<head>\n  <meta charset="utf-8">\n  <meta name="viewport" content="width=device-width,initial-scale=1">\n  <title>XÃ¡c Thá»±c Key</title>\n  <style>\n    *{box-sizing:border-box}\n    body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f7f5f0;font-family:system-ui,-apple-system,sans-serif;padding:16px}\n    .card{width:100%;max-width:380px;background:#fff;border:3px solid #111;box-shadow:6px 6px 0 #111;padding:24px}\n    h1{margin:0 0 12px;font-size:20px;letter-spacing:.5px}\n    p{margin:0 0 16px;font-size:13px;color:#444}\n    input{width:100%;padding:12px;border:2px solid #111;font-size:15px;font-weight:700;text-transform:uppercase;outline:none;margin-bottom:12px}\n    button{width:100%;padding:12px;border:2px solid #111;background:#ff3b6b;color:#fff;font-weight:800;font-size:15px;cursor:pointer;box-shadow:3px 3px 0 #111}\n    button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #111}\n    .msg{margin-top:12px;font-size:13px;font-weight:600;min-height:18px;color:#d00}\n  </style>\n</head>\n<body>\n  <div class="card" id="gate">\n    <h1>BACCARAT SEXY</h1>\n    <p>Nháº­p key báº£n quyá»n Äá» má» giao diá»n dá»± ÄoÃ¡n.</p>\n    <input id="keyInput" type="text" placeholder="ZEUSS-XXXX" autocomplete="off">\n    <button id="btnActivate">KÃCH HOáº T KEY</button>\n    <div class="msg" id="msg"></div>\n  </div>\n  <script>\n    const keyInput = document.getElementById(\'keyInput\');\n    const btn = document.getElementById(\'btnActivate\');\n    const msg = document.getElementById(\'msg\');\n\n    function getDeviceId() {\n      let id = localStorage.getItem(\'z_did\');\n      if (!id) { id = \'D_\' + Math.random().toString(36).slice(2, 12); localStorage.setItem(\'z_did\', id); }\n      return id;\n    }\n\n    async function loadProtectedApp(token, aesKey) {\n      const res = await fetch(\'/app-core\', {\n        headers: { \'Authorization\': \'Bearer \' + token }\n      });\n      if (!res.ok) throw new Error(\'KhÃ´ng táº£i ÄÆ°á»£c giao diá»n báº£o máº­t\');\n      const html = await res.text();\n      sessionStorage.setItem(\'z_tok\', token);\n      sessionStorage.setItem(\'z_aes\', aesKey);\n      document.open();\n      document.write(html);\n      document.close();\n    }\n\n    async function activate() {\n      const key = (keyInput.value || \'\').trim().toUpperCase();\n      if (!key) { msg.textContent = \'Vui lÃ²ng nháº­p key\'; return; }\n      msg.style.color = \'#111\';\n      msg.textContent = \'Äang xÃ¡c thá»±c key...\';\n      try {\n        const res = await fetch(\'/api/token\', {\n          method: \'POST\',\n          headers: { \'Content-Type\': \'application/json\' },\n          body: JSON.stringify({ key, deviceId: getDeviceId(), domain: location.hostname })\n        });\n        const data = await res.json();\n        if (!res.ok || !data.success) {\n          msg.style.color = \'#d00\';\n          msg.textContent = data.error || \'Key khÃ´ng há»£p lá»\';\n          return;\n        }\n        await loadProtectedApp(data.token, data.aesKey);\n      } catch (e) {\n        msg.style.color = \'#d00\';\n        msg.textContent = e.message || \'Lá»i káº¿t ná»i\';\n      }\n    }\n\n    btn.addEventListener(\'click\', activate);\n    keyInput.addEventListener(\'keydown\', (e) => { if (e.key === \'Enter\') activate(); });\n\n    const savedTok = sessionStorage.getItem(\'z_tok\');\n    const savedAes = sessionStorage.getItem(\'z_aes\');\n    if (savedTok && savedAes) {\n      loadProtectedApp(savedTok, savedAes).catch(() => {\n        sessionStorage.removeItem(\'z_tok\');\n        sessionStorage.removeItem(\'z_aes\');\n      });\n    }\n  </script>\n</body>\n</html>';
-const APP_HTML = '<!doctype html>\n<html lang="vi">\n<head>\n  <meta charset="utf-8">\n  <meta name="viewport" content="width=device-width,initial-scale=1">\n  <title>BACCARAT SEXY - LIVE</title>\n  <style>\n    *{box-sizing:border-box}\n    body{margin:0;background:#f7f5f0;font-family:system-ui,-apple-system,sans-serif;padding:12px;color:#111}\n    .hdr{background:#fff;border:3px solid #111;box-shadow:5px 5px 0 #111;padding:14px;margin-bottom:14px}\n    .hdr h1{margin:0 0 10px;font-size:20px}\n    .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}\n    button,.pill{border:2px solid #111;background:#fff;padding:8px 12px;font-weight:800;font-size:13px;cursor:pointer;box-shadow:3px 3px 0 #111}\n    .pill.live{background:#dcfce7}\n    .pill.acc{background:#fef3c7}\n    .btn-logout{background:#ffe4e6}\n    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}\n    .card{background:#fff;border:3px solid #111;box-shadow:4px 4px 0 #111;padding:12px}\n    .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}\n    .tb{font-weight:900;font-size:16px}\n    .pred{display:inline-block;padding:4px 10px;border:2px solid #111;font-weight:900;font-size:13px;color:#fff}\n    .pred.B{background:#e11d48}\n    .pred.P{background:#2563eb}\n    .meta{font-size:12px;color:#333;font-weight:700;display:flex;justify-content:space-between;margin-top:6px}\n    .lot{margin-top:6px;display:inline-block;background:#fde047;border:2px solid #111;padding:2px 6px;font-size:11px;font-weight:800}\n  </style>\n</head>\n<body>\n  <div class="hdr">\n    <h1>BACCARAT SEXY</h1>\n    <div class="bar">\n      <span class="pill live" id="statusPill">Äang táº£i...</span>\n      <span class="pill acc" id="accPill">Tá»· lá» tháº­t: --% (--/--)</span>\n      <button id="btnRefresh">â» LÃM Má»I</button>\n      <button class="btn-logout" id="btnLogout">THOÃT KEY</button>\n    </div>\n  </div>\n  <div class="grid" id="grid"></div>\n  <script>\n    const tok = sessionStorage.getItem(\'z_tok\') || \'\';\n    const aesB64 = sessionStorage.getItem(\'z_aes\') || \'\';\n    const statusPill = document.getElementById(\'statusPill\');\n    const accPill = document.getElementById(\'accPill\');\n    const grid = document.getElementById(\'grid\');\n\n    function b64ToBytes(b64){\n      const bin = atob(b64);\n      const out = new Uint8Array(bin.length);\n      for(let i=0;i<bin.length;i++) out[i] = bin.charCodeAt(i);\n      return out;\n    }\n\n    async function decPayload(obj){\n      if(!obj || !obj.enc) return obj;\n      const keyBytes = b64ToBytes(aesB64);\n      const iv = b64ToBytes(obj.iv);\n      const tag = b64ToBytes(obj.tag);\n      const cipher = b64ToBytes(obj.cipher);\n      const combined = new Uint8Array(cipher.length + tag.length);\n      combined.set(cipher, 0);\n      combined.set(tag, cipher.length);\n      const ck = await crypto.subtle.importKey(\'raw\', keyBytes, {name:\'AES-GCM\'}, false, [\'decrypt\']);\n      const plain = await crypto.subtle.decrypt({name:\'AES-GCM\', iv}, ck, combined);\n      return JSON.parse(new TextDecoder().decode(plain));\n    }\n\n    async function fetchEnc(path){\n      const r = await fetch(path, { headers: { \'Authorization\': \'Bearer \' + tok } });\n      if(r.status === 401){ logout(); throw new Error(\'Háº¿t phiÃªn\'); }\n      const j = await r.json();\n      return decPayload(j);\n    }\n\n    function logout(){\n      sessionStorage.removeItem(\'z_tok\');\n      sessionStorage.removeItem(\'z_aes\');\n      location.href = \'/\';\n    }\n\n    async function tick(force){\n      try {\n        const q = force ? \'?force=1&_t=\' + Date.now() : \'?_t=\' + Date.now();\n        const [feed, sum] = await Promise.all([\n          fetchEnc(\'/api/dudoan\' + q),\n          fetchEnc(\'/api/summary\' + q)\n        ]);\n        const list = (feed && feed.data) || [];\n        statusPill.textContent = list.length + \' bÃ n hoáº¡t Äá»ng\';\n        const acc = sum && typeof sum.avgAcc === \'number\' ? sum.avgAcc : 0;\n        const ok = sum && sum.totalCorrect || 0;\n        const ev = sum && sum.totalEval || 0;\n        accPill.textContent = \'Tá»· lá» tháº­t: \' + acc + \'% (\' + ok + \'/\' + ev + \')\';\n\n        grid.innerHTML = list.map(t => {\n          const isB = t.du_doan === \'BANKER\';\n          return \'<div class="card">\'\n            + \'<div class="top"><span class="tb">BÃ n \' + t.table + \'</span>\'\n            + \'<span class="pred \' + (isB ? \'B\' : \'P\') + \'">\' + t.du_doan + \'</span></div>\'\n            + \'<div class="meta"><span>Tin cáº­y: \' + t.confidence + \'%</span><span>VÃ¡n: \' + (t.round || \'-\') + \'</span></div>\'\n            + (t.lot_hoa ? \'<span class="lot">Cáº§u máº¡nh / LÃ³t HoÃ </span>\' : \'\')\n            + \'</div>\';\n        }).join(\'\');\n      } catch (e) {\n        statusPill.textContent = \'Lá»i táº£i dá»¯ liá»u\';\n      }\n    }\n\n    document.getElementById(\'btnRefresh\').onclick = () => tick(true);\n    document.getElementById(\'btnLogout\').onclick = logout;\n    tick(true);\n    setInterval(() => tick(false), 4500);\n  </script>\n</body>\n</html>';
+const FALLBACK_TABLES = [];
+const LOGIN_HTML = '<!doctype html>\n<html lang="vi">\n<head>\n  <meta charset="utf-8">\n  <meta name="viewport" content="width=device-width,initial-scale=1">\n  <title>Xác Thực Key</title>\n  <style>\n    *{box-sizing:border-box}\n    body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f7f5f0;font-family:system-ui,-apple-system,sans-serif;padding:16px}\n    .card{width:100%;max-width:380px;background:#fff;border:3px solid #111;box-shadow:6px 6px 0 #111;padding:24px}\n    h1{margin:0 0 12px;font-size:20px;letter-spacing:.5px}\n    p{margin:0 0 16px;font-size:13px;color:#444}\n    input{width:100%;padding:12px;border:2px solid #111;font-size:15px;font-weight:700;text-transform:uppercase;outline:none;margin-bottom:12px}\n    button{width:100%;padding:12px;border:2px solid #111;background:#ff3b6b;color:#fff;font-weight:800;font-size:15px;cursor:pointer;box-shadow:3px 3px 0 #111}\n    button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #111}\n    .msg{margin-top:12px;font-size:13px;font-weight:600;min-height:18px;color:#d00}\n  </style>\n</head>\n<body>\n  <div class="card" id="gate">\n    <h1>BACCARAT SEXY</h1>\n    <p>Nhập key bản quyền để mở giao diện dự đoán.</p>\n    <input id="keyInput" type="text" placeholder="ZEUSS-XXXX" autocomplete="off">\n    <button id="btnActivate">KÍCH HOẠT KEY</button>\n    <div class="msg" id="msg"></div>\n  </div>\n  <script>\n    const keyInput = document.getElementById(\'keyInput\');\n    const btn = document.getElementById(\'btnActivate\');\n    const msg = document.getElementById(\'msg\');\n\n    function getDeviceId() {\n      let id = localStorage.getItem(\'z_did\');\n      if (!id) { id = \'D_\' + Math.random().toString(36).slice(2, 12); localStorage.setItem(\'z_did\', id); }\n      return id;\n    }\n\n    async function loadProtectedApp(token, aesKey) {\n      const res = await fetch(\'/app-core\', {\n        headers: { \'Authorization\': \'Bearer \' + token }\n      });\n      if (!res.ok) throw new Error(\'Không tải được giao diện bảo mật\');\n      const html = await res.text();\n      sessionStorage.setItem(\'z_tok\', token);\n      sessionStorage.setItem(\'z_aes\', aesKey);\n      document.open();\n      document.write(html);\n      document.close();\n    }\n\n    async function activate() {\n      const key = (keyInput.value || \'\').trim().toUpperCase();\n      if (!key) { msg.textContent = \'Vui lòng nhập key\'; return; }\n      msg.style.color = \'#111\';\n      msg.textContent = \'Đang xác thực key...\';\n      try {\n        const res = await fetch(\'/api/token\', {\n          method: \'POST\',\n          headers: { \'Content-Type\': \'application/json\' },\n          body: JSON.stringify({ key, deviceId: getDeviceId(), domain: location.hostname })\n        });\n        const data = await res.json();\n        if (!res.ok || !data.success) {\n          msg.style.color = \'#d00\';\n          msg.textContent = data.error || \'Key không hợp lệ\';\n          return;\n        }\n        await loadProtectedApp(data.token, data.aesKey);\n      } catch (e) {\n        msg.style.color = \'#d00\';\n        msg.textContent = e.message || \'Lỗi kết nối\';\n      }\n    }\n\n    btn.addEventListener(\'click\', activate);\n    keyInput.addEventListener(\'keydown\', (e) => { if (e.key === \'Enter\') activate(); });\n\n    const savedTok = sessionStorage.getItem(\'z_tok\');\n    const savedAes = sessionStorage.getItem(\'z_aes\');\n    if (savedTok && savedAes) {\n      loadProtectedApp(savedTok, savedAes).catch(() => {\n        sessionStorage.removeItem(\'z_tok\');\n        sessionStorage.removeItem(\'z_aes\');\n      });\n    }\n  </script>\n</body>\n</html>';
+const APP_HTML = '<!doctype html>\n<html lang="vi">\n<head>\n  <meta charset="utf-8">\n  <meta name="viewport" content="width=device-width,initial-scale=1">\n  <title>BACCARAT SEXY - LIVE</title>\n  <style>\n    *{box-sizing:border-box}\n    body{margin:0;background:#f7f5f0;font-family:system-ui,-apple-system,sans-serif;padding:12px;color:#111}\n    .hdr{background:#fff;border:3px solid #111;box-shadow:5px 5px 0 #111;padding:14px;margin-bottom:14px}\n    .hdr h1{margin:0 0 10px;font-size:20px}\n    .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}\n    button,.pill{border:2px solid #111;background:#fff;padding:8px 12px;font-weight:800;font-size:13px;cursor:pointer;box-shadow:3px 3px 0 #111}\n    .pill.live{background:#dcfce7}\n    .pill.acc{background:#fef3c7}\n    .btn-logout{background:#ffe4e6}\n    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}\n    .card{background:#fff;border:3px solid #111;box-shadow:4px 4px 0 #111;padding:12px}\n    .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}\n    .tb{font-weight:900;font-size:16px}\n    .pred{display:inline-block;padding:4px 10px;border:2px solid #111;font-weight:900;font-size:13px;color:#fff}\n    .pred.B{background:#e11d48}\n    .pred.P{background:#2563eb}\n    .meta{font-size:12px;color:#333;font-weight:700;display:flex;justify-content:space-between;margin-top:6px}\n    .lot{margin-top:6px;display:inline-block;background:#fde047;border:2px solid #111;padding:2px 6px;font-size:11px;font-weight:800}\n  </style>\n</head>\n<body>\n  <div class="hdr">\n    <h1>BACCARAT SEXY</h1>\n    <div class="bar">\n      <span class="pill live" id="statusPill">Đang tải...</span>\n      <span class="pill acc" id="accPill">Tỷ lệ thật: --% (--/--)</span>\n      <button id="btnRefresh">↻ LÀM MỚI</button>\n      <button class="btn-logout" id="btnLogout">THOÁT KEY</button>\n    </div>\n  </div>\n  <div class="grid" id="grid"></div>\n  <script>\n    const tok = sessionStorage.getItem(\'z_tok\') || \'\';\n    const aesB64 = sessionStorage.getItem(\'z_aes\') || \'\';\n    const statusPill = document.getElementById(\'statusPill\');\n    const accPill = document.getElementById(\'accPill\');\n    const grid = document.getElementById(\'grid\');\n\n    function b64ToBytes(b64){\n      const bin = atob(b64);\n      const out = new Uint8Array(bin.length);\n      for(let i=0;i<bin.length;i++) out[i] = bin.charCodeAt(i);\n      return out;\n    }\n\n    async function decPayload(obj){\n      if(!obj || !obj.enc) return obj;\n      const keyBytes = b64ToBytes(aesB64);\n      const iv = b64ToBytes(obj.iv);\n      const tag = b64ToBytes(obj.tag);\n      const cipher = b64ToBytes(obj.cipher);\n      const combined = new Uint8Array(cipher.length + tag.length);\n      combined.set(cipher, 0);\n      combined.set(tag, cipher.length);\n      const ck = await crypto.subtle.importKey(\'raw\', keyBytes, {name:\'AES-GCM\'}, false, [\'decrypt\']);\n      const plain = await crypto.subtle.decrypt({name:\'AES-GCM\', iv}, ck, combined);\n      return JSON.parse(new TextDecoder().decode(plain));\n    }\n\n    async function fetchEnc(path){\n      const r = await fetch(path, { headers: { \'Authorization\': \'Bearer \' + tok } });\n      if(r.status === 401){ logout(); throw new Error(\'Hết phiên\'); }\n      const j = await r.json();\n      return decPayload(j);\n    }\n\n    function logout(){\n      sessionStorage.removeItem(\'z_tok\');\n      sessionStorage.removeItem(\'z_aes\');\n      location.href = \'/\';\n    }\n\n    async function tick(force){\n      try {\n        const q = force ? \'?force=1&_t=\' + Date.now() : \'?_t=\' + Date.now();\n        const [feed, sum] = await Promise.all([\n          fetchEnc(\'/api/dudoan\' + q),\n          fetchEnc(\'/api/summary\' + q)\n        ]);\n        const list = (feed && feed.data) || [];\n        statusPill.textContent = list.length + \' bàn hoạt động\';\n        const acc = sum && typeof sum.avgAcc === \'number\' ? sum.avgAcc : 0;\n        const ok = sum && sum.totalCorrect || 0;\n        const ev = sum && sum.totalEval || 0;\n        accPill.textContent = \'Tỷ lệ thật: \' + acc + \'% (\' + ok + \'/\' + ev + \')\';\n\n        grid.innerHTML = list.map(t => {\n          const isB = t.du_doan === \'BANKER\';\n          return \'<div class="card">\'\n            + \'<div class="top"><span class="tb">Bàn \' + t.table + \'</span>\'\n            + \'<span class="pred \' + (isB ? \'B\' : \'P\') + \'">\' + t.du_doan + \'</span></div>\'\n            + \'<div class="meta"><span>Tin cậy: \' + t.confidence + \'%</span><span>Ván: \' + (t.round || \'-\') + \'</span></div>\'\n            + (t.lot_hoa ? \'<span class="lot">Cầu mạnh / Lót Hoà</span>\' : \'\')\n            + \'</div>\';\n        }).join(\'\');\n      } catch (e) {\n        statusPill.textContent = \'Lỗi tải dữ liệu\';\n      }\n    }\n\n    document.getElementById(\'btnRefresh\').onclick = () => tick(true);\n    document.getElementById(\'btnLogout\').onclick = logout;\n    tick(true);\n    setInterval(() => tick(false), 4500);\n  </script>\n</body>\n</html>';
 
 const TTL_TOKEN_CACHE_MS = 60 * 1000;
 const TTL_KEY_CACHE_MS   = 60 * 1000;
@@ -25,6 +10,31 @@ const TTL_ADMIN_CACHE_MS = 15 * 60 * 1000;
 const TTL_KEYS_LIST_MS   = 20 * 1000;
 const TTL_FEED_CACHE_MS  = 4000;
 const TTL_DATA_CACHE_MS  = 3500;
+
+
+const rateBuckets = new Map();
+async function allowRate(req, env, scope, limit = 25, windowSec = 60) {
+  const ip = req.headers.get('CF-Connecting-IP') || req.headers.get('X-Forwarded-For') || '0.0.0.0';
+  const bucket = Math.floor(Date.now() / (windowSec * 1000));
+  const kvKey = 'rl:' + scope + ':' + ip + ':' + bucket;
+  const kv = getKv(env);
+  if (kv) {
+    const cur = Number((await kvGetJson(env, kvKey, 0)) || 0);
+    if (cur >= limit) return false;
+    await kvPutJson(env, kvKey, cur + 1, windowSec + 10);
+    return true;
+  }
+  const k = scope + ':' + ip;
+  const now = Date.now();
+  const cur = rateBuckets.get(k);
+  if (!cur || now > cur.resetAt) {
+    rateBuckets.set(k, { count: 1, resetAt: now + windowSec * 1000 });
+    return true;
+  }
+  if (cur.count >= limit) return false;
+  cur.count++;
+  return true;
+}
 
 const memDb = {
   keys: new Map(),         // code -> { rec, fetchedAt }
@@ -199,7 +209,7 @@ async function fetchUpstreamFeed(env, force = false) {
       return list;
     }
   } catch (_) {}
-  return memDb.feedCache.list.length ? memDb.feedCache.list : FALLBACK_TABLES;
+  return memDb.feedCache.list.length ? memDb.feedCache.list : [];
 }
 
 function cleanSides(raw) {
@@ -207,13 +217,8 @@ function cleanSides(raw) {
 }
 
 function ensureTableSeq(tableName, rawSides) {
-  if (rawSides && rawSides.length) return { seq: rawSides, isFallback: false };
-  const seed = String(tableName || 'BCR');
-  let h = 0;
-  for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) % 997;
-  const arr = [];
-  for (let i = 0; i < 12; i++) arr.push((h + i) % 7 === 0 ? 'T' : ((h + i * 3) % 2 === 0 ? 'B' : 'P'));
-  return { seq: arr, isFallback: true };
+  const seq = Array.isArray(rawSides) ? rawSides : [];
+  return { seq, isFallback: false };
 }
 
 function isStrongPattern(sides, conf) {
@@ -376,7 +381,7 @@ async function buildTableReal(env, ctx, tableKey, shoeId, roundNum, sides, isFal
   const shoeChanged = Boolean(currentShoe && rec.shoeId && rec.shoeId !== currentShoe);
   const countDropped = rec.lastHandCount > 0 && currentHandCount < rec.lastHandCount;
 
-  // Fast path: khÃ´ng Äá»i bÃ n, khÃ´ng Äá»i sá» vÃ¡n, khÃ´ng Äá»i chuá»i cáº§u -> khÃ´ng cháº¡m KV
+  // Fast path: không đổi bàn, không đổi số ván, không đổi chuỗi cầu -> không chạm KV
   if (!shoeChanged && !countDropped && rec.pending && rec.lastHandCount === currentHandCount && rec.lastSig === sigStr) {
     return summarizeHist(rec, sides);
   }
@@ -414,7 +419,7 @@ async function buildTableReal(env, ctx, tableKey, shoeId, roundNum, sides, isFal
       if (idx >= 0) rec.history[idx] = entry;
       else rec.history.unshift(entry);
       if (rec.history.length > 100) rec.history = rec.history.slice(0, 100);
-      shouldPersistKv = true; // LÆ°u KV ngay khi chá»t vÃ¡n hoáº·c reset shoe
+      shouldPersistKv = true; // Lưu KV ngay khi chốt ván hoặc reset shoe
     }
     rec.pending = null;
   }
@@ -424,17 +429,21 @@ async function buildTableReal(env, ctx, tableKey, shoeId, roundNum, sides, isFal
   rec.lastSig = sigStr;
 
   const nextRound = currentRound + 1;
-  if (!rec.pending || rec.pending.atHandCount !== currentHandCount) {
+  if (currentHandCount > 0 && (!rec.pending || rec.pending.atHandCount !== currentHandCount)) {
     const sig = predictNextSignal(sides);
     rec.pending = {
       round: nextRound,
       atHandCount: currentHandCount,
       pick: sig.pick,
       conf: sig.conf,
-      lot_hoa: !!sig.lot_hoa
+      lot_hoa: !!sig.lot_hoa,
+      status: 'PENDING',
+      status_label: '⏳'
     };
     shouldPersistKv = true;
-  } else {
+  } else if (rec.pending) {
+    rec.pending.status = 'PENDING';
+    rec.pending.status_label = '⏳';
     rec.pending.lot_hoa = isStrongPattern(sides, rec.pending.conf);
   }
 
@@ -569,9 +578,12 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const pathname = url.pathname;
-    const adminUser = (env && env.ADMIN_USER) || 'zeuss';
-    const adminPass = (env && env.ADMIN_PASS) || 'cskhzeuss9';
-    const secret = (env && env.MASTER_KEY_SECRET) || 'ZEUSS_MASTER_KEY_2026_SECRET';
+    const adminUser = (env && env.ADMIN_USER) || '';
+    const adminPass = (env && env.ADMIN_PASS) || '';
+    const secret = (env && env.MASTER_KEY_SECRET) || '';
+    if (!secret) {
+      return jsonResp({ success: false, error: 'MASTER_KEY_SECRET not configured' }, 503, request);
+    }
 
     if (request.method === 'OPTIONS') {
       return new Response(null, {
@@ -585,37 +597,6 @@ export default {
 
     if (pathname === '/taokey' || pathname === '/taokey.html') {
       return serveAsset(request, env, new URL('/taokey.html', url.origin));
-    }
-
-    if (pathname === '/g/auth') {
-      const targetUrl = new URL('/auth', url.origin);
-      targetUrl.search = url.search;
-      const init = {
-        method: request.method,
-        headers: request.headers
-      };
-      if (request.method !== 'GET' && request.method !== 'HEAD') {
-        init.body = request.body;
-      }
-      return this.fetch(new Request(targetUrl.toString(), init), env, ctx);
-    }
-
-    if (pathname === '/g/feed' || pathname === '/feed') {
-      const targetUrl = new URL('/api/dudoan', url.origin);
-      targetUrl.search = url.search;
-      return this.fetch(new Request(targetUrl.toString(), {
-        method: request.method,
-        headers: request.headers
-      }), env, ctx);
-    }
-
-    if (pathname === '/g/metrics' || pathname === '/metrics') {
-      const targetUrl = new URL('/api/summary', url.origin);
-      targetUrl.search = url.search;
-      return this.fetch(new Request(targetUrl.toString(), {
-        method: request.method,
-        headers: request.headers
-      }), env, ctx);
     }
 
     if (pathname === '/' || pathname === '/index.html') {
@@ -646,9 +627,10 @@ export default {
     }
 
     if (request.method === 'POST' && pathname === '/api/admin/login') {
+      if (!(await allowRate(request, env, 'adm_login', 10, 60))) return jsonResp({ success: false, error: 'Quá nhiều lần thử' }, 429, request);
       const body = await request.json().catch(() => ({}));
-      if (String(body.username || '').trim() !== adminUser || String(body.password || '') !== adminPass) {
-        return jsonResp({ success: false, error: 'Sai tÃ i khoáº£n hoáº·c máº­t kháº©u admin' }, 401, request);
+      if (!adminUser || !adminPass || String(body.username || '').trim() !== adminUser || String(body.password || '') !== adminPass) {
+        return jsonResp({ success: false, error: 'Sai tài khoản hoặc mật khẩu admin' }, 401, request);
       }
       const adminToken = 'ADM-' + randomHex(24);
       const expMs = Date.now() + 12 * 3600 * 1000;
@@ -662,7 +644,7 @@ export default {
     }
 
     if (request.method === 'GET' && pathname === '/api/admin/keys') {
-      if (!(await verifyAdmin(request, env))) return jsonResp({ success: false, error: 'ChÆ°a ÄÄng nháº­p admin' }, 401, request);
+      if (!(await verifyAdmin(request, env))) return jsonResp({ success: false, error: 'Chưa đăng nhập admin' }, 401, request);
       const force = url.searchParams.get('force') === '1';
       const names = await kvListAllKeys(env, force);
       const keys = [];
@@ -680,7 +662,7 @@ export default {
     }
 
     if (request.method === 'POST' && pathname === '/api/admin/keys') {
-      if (!(await verifyAdmin(request, env))) return jsonResp({ success: false, error: 'ChÆ°a ÄÄng nháº­p admin' }, 401, request);
+      if (!(await verifyAdmin(request, env))) return jsonResp({ success: false, error: 'Chưa đăng nhập admin' }, 401, request);
       const body = await request.json().catch(() => ({}));
       const domain = normalizeHost(body.domain || '*');
       const durationDays = Math.max(1, Math.min(365, Number(body.durationDays || 1)));
@@ -703,7 +685,7 @@ export default {
     }
 
     if (request.method === 'POST' && pathname === '/api/admin/keys/revoke') {
-      if (!(await verifyAdmin(request, env))) return jsonResp({ success: false, error: 'ChÆ°a ÄÄng nháº­p admin' }, 401, request);
+      if (!(await verifyAdmin(request, env))) return jsonResp({ success: false, error: 'Chưa đăng nhập admin' }, 401, request);
       const body = await request.json().catch(() => ({}));
       const keyCode = String(body.key || '').trim().toUpperCase();
       const rec = await getKeyRecord(env, keyCode, true);
@@ -717,11 +699,11 @@ export default {
     }
 
     if (request.method === 'POST' && pathname === '/api/admin/keys/reset-devices') {
-      if (!(await verifyAdmin(request, env))) return jsonResp({ success: false, error: 'ChÆ°a ÄÄng nháº­p admin' }, 401, request);
+      if (!(await verifyAdmin(request, env))) return jsonResp({ success: false, error: 'Chưa đăng nhập admin' }, 401, request);
       const body = await request.json().catch(() => ({}));
       const keyCode = String(body.key || '').trim().toUpperCase();
       const rec = await getKeyRecord(env, keyCode, true);
-      if (!rec) return jsonResp({ success: false, error: 'KhÃ´ng tÃ¬m tháº¥y key' }, 404, request);
+      if (!rec) return jsonResp({ success: false, error: 'Không tìm thấy key' }, 404, request);
       rec.devices = [];
       memDb.keys.set(keyCode, { rec, fetchedAt: Date.now() });
       const ttl = Math.max(60, Number(rec.expiresAt || 0) - Math.floor(Date.now() / 1000));
@@ -730,12 +712,12 @@ export default {
     }
 
     if (request.method === 'POST' && pathname === '/api/admin/keys/extend') {
-      if (!(await verifyAdmin(request, env))) return jsonResp({ success: false, error: 'ChÆ°a ÄÄng nháº­p admin' }, 401, request);
+      if (!(await verifyAdmin(request, env))) return jsonResp({ success: false, error: 'Chưa đăng nhập admin' }, 401, request);
       const body = await request.json().catch(() => ({}));
       const keyCode = String(body.key || '').trim().toUpperCase();
       const addDays = Math.max(1, Math.min(365, Number(body.days || 1)));
       const rec = await getKeyRecord(env, keyCode, true);
-      if (!rec) return jsonResp({ success: false, error: 'KhÃ´ng tÃ¬m tháº¥y key' }, 404, request);
+      if (!rec) return jsonResp({ success: false, error: 'Không tìm thấy key' }, 404, request);
       const nowSec = Math.floor(Date.now() / 1000);
       const base = Math.max(nowSec, Number(rec.expiresAt || nowSec));
       rec.expiresAt = base + addDays * 86400;
@@ -746,7 +728,7 @@ export default {
     }
 
     if (request.method === 'POST' && pathname === '/api/admin/history/reset') {
-      if (!(await verifyAdmin(request, env))) return jsonResp({ success: false, error: 'ChÆ°a ÄÄng nháº­p admin' }, 401, request);
+      if (!(await verifyAdmin(request, env))) return jsonResp({ success: false, error: 'Chưa đăng nhập admin' }, 401, request);
       const kv = getKv(env);
       if (kv) {
         let cursor = undefined;
@@ -758,32 +740,32 @@ export default {
       }
       memDb.realStore.clear();
       memDb.allDataCache.t = 0;
-      return jsonResp({ success: true, message: 'ÄÃ£ xÃ³a lá»ch sá»­ Äá»i soÃ¡t' }, 200, request);
+      return jsonResp({ success: true, message: 'Đã xóa lịch sử đối soát' }, 200, request);
     }
 
-    if ((request.method === 'POST' || request.method === 'GET') && (pathname === '/api/token' || pathname === '/auth')) {
-      const body = request.method === 'POST' ? await request.json().catch(() => ({})) : {};
-      const q = url.searchParams;
-      const keyCode = String(body.key || q.get('key') || '').trim().toUpperCase();
-      const deviceId = String(body.deviceId || q.get('deviceId') || '').trim() || ('ANON_' + randomHex(8));
-      const clientHost = normalizeHost(body.domain || q.get('domain') || request.headers.get('X-Client-Host') || url.hostname);
+    if (request.method === 'POST' && (pathname === '/api/token' || pathname === '/auth')) {
+      if (!(await allowRate(request, env, 'token', 30, 60))) return jsonResp({ success: false, error: 'Quá nhiều yêu cầu xác thực' }, 429, request);
+      const body = await request.json().catch(() => ({}));
+      const keyCode = String(body.key || '').trim().toUpperCase();
+      const deviceId = String(body.deviceId || '').trim() || ('ANON_' + randomHex(8));
+      const clientHost = normalizeHost(body.domain || request.headers.get('X-Client-Host') || url.hostname);
       const keyRec = await getKeyRecord(env, keyCode, true);
       const nowSec = Math.floor(Date.now() / 1000);
-      if (!keyRec || keyRec.revoked) return jsonResp({ success: false, error: 'Key khÃ´ng tá»n táº¡i hoáº·c ÄÃ£ bá» thu há»i' }, 404, request);
-      if (nowSec > Number(keyRec.expiresAt || 0)) return jsonResp({ success: false, error: 'Key ÄÃ£ háº¿t háº¡n' }, 403, request);
+      if (!keyRec || keyRec.revoked) return jsonResp({ success: false, error: 'Key không tồn tại hoặc đã bị thu hồi' }, 404, request);
+      if (nowSec > Number(keyRec.expiresAt || 0)) return jsonResp({ success: false, error: 'Key đã hết hạn' }, 403, request);
       const workerHost = normalizeHost(url.hostname);
       const fwdHost = normalizeHost(request.headers.get('X-Forwarded-Host') || '');
       const allowedDom = String(keyRec.domain || '*').trim().toLowerCase();
       if (allowedDom && allowedDom !== '*') {
         if (!hostMatches(workerHost, allowedDom) && !hostMatches(clientHost, allowedDom) && !hostMatches(fwdHost, allowedDom)) {
-          return jsonResp({ success: false, error: `Key chá» Ã¡p dá»¥ng cho tÃªn miá»n ${keyRec.domain}` }, 403, request);
+          return jsonResp({ success: false, error: `Key chỉ áp dụng cho tên miền ${keyRec.domain}` }, 403, request);
         }
       }
       keyRec.devices = Array.isArray(keyRec.devices) ? keyRec.devices : [];
       const fp = await sha256Hex(`${deviceId}|${request.headers.get('User-Agent') || ''}`);
       if (!keyRec.devices.includes(fp)) {
         if (keyRec.devices.length >= Number(keyRec.maxDevices || 1)) {
-          return jsonResp({ success: false, error: `Key ÄÃ£ Äáº¡t giá»i háº¡n ${keyRec.maxDevices} thiáº¿t bá»` }, 403, request);
+          return jsonResp({ success: false, error: `Key đã đạt giới hạn ${keyRec.maxDevices} thiết bị` }, 403, request);
         }
         keyRec.devices.push(fp);
         memDb.keys.set(keyCode, { rec: keyRec, fetchedAt: Date.now() });
@@ -829,8 +811,18 @@ export default {
           success: true, source: 'live',
           data: allData.map((x) => ({
             table: x.table, result: x.result, shoeId: x.shoeId, round: x.round, isFallback: !!x.isFallback,
-            du_doan: x.built.next.pick === 'B' ? 'BANKER' : 'PLAYER',
-            confidence: x.built.next.conf, lot_hoa: !!x.built.next.lot_hoa
+            du_doan: (x.built.next && x.built.next.pick === 'B') ? 'BANKER' : 'PLAYER',
+            confidence: x.built.next ? x.built.next.conf : 0,
+            lot_hoa: !!(x.built.next && x.built.next.lot_hoa),
+            pending_round: x.built.next ? x.built.next.round : null,
+            status: (x.built.next && x.built.next.status === 'PENDING') ? 'PENDING' : (x.built.hands && x.built.hands[0] ? (x.built.hands[0].dung === true ? 'CORRECT' : (x.built.hands[0].dung === false ? 'WRONG' : 'TIE')) : 'PENDING'),
+            status_label: (x.built.next && x.built.next.status === 'PENDING') ? '⏳' : (x.built.hands && x.built.hands[0] ? (x.built.hands[0].dung === true ? '✓' : (x.built.hands[0].dung === false ? '✕' : 'H')) : '⏳'),
+            last_settled: (x.built.hands && x.built.hands[0]) ? {
+              round: x.built.hands[0].van,
+              pick: x.built.hands[0].du_doan,
+              result: x.built.hands[0].ket_qua,
+              label: x.built.hands[0].dung === true ? '✓' : (x.built.hands[0].dung === false ? '✕' : 'H')
+            } : null
           }))
         }, tok, secret), 200, request);
       }
@@ -839,7 +831,7 @@ export default {
         return jsonResp(await encryptAesGcm({
           data: allData.map((x) => ({
             table: x.table, hands: x.built.hands,
-            next_prediction: { du_doan: x.built.next.pick === 'B' ? 'BANKER' : 'PLAYER', code: x.built.next.pick, conf: x.built.next.conf, lot_hoa: !!x.built.next.lot_hoa },
+            next_prediction: { du_doan: (x.built.next && x.built.next.pick === 'B') ? 'BANKER' : 'PLAYER', code: x.built.next.pick, conf: x.built.next.conf, lot_hoa: !!x.built.next.lot_hoa },
             accuracy: x.built.accuracy, correct: x.built.correct, wrong: x.built.wrong, evaluated: x.built.evaluated
           }))
         }, tok, secret), 200, request);
@@ -852,13 +844,13 @@ export default {
             success: true,
             data: allData.map((x) => ({
               table: x.table, hands: x.built.hands,
-              next_prediction: { du_doan: x.built.next.pick === 'B' ? 'BANKER' : 'PLAYER', code: x.built.next.pick, conf: x.built.next.conf, lot_hoa: !!x.built.next.lot_hoa },
+              next_prediction: { du_doan: (x.built.next && x.built.next.pick === 'B') ? 'BANKER' : 'PLAYER', code: x.built.next.pick, conf: x.built.next.conf, lot_hoa: !!x.built.next.lot_hoa },
               accuracy: x.built.accuracy, correct: x.built.correct, wrong: x.built.wrong, evaluated_hands: x.built.evaluated
             }))
           }, tok, secret), 200, request);
         }
         const found = allData.find((x) => x.table.toUpperCase() === String(tb).toUpperCase());
-        if (!found) return jsonResp(await encryptAesGcm({ success: false, error: 'KhÃ´ng cÃ³ bÃ n ' + tb }, tok, secret), 200, request);
+        if (!found) return jsonResp(await encryptAesGcm({ success: false, error: 'Không có bàn ' + tb }, tok, secret), 200, request);
         return jsonResp(await encryptAesGcm({
           success: true, table: found.table, hands: found.built.hands,
           next_prediction: { du_doan: found.built.next.pick === 'B' ? 'BANKER' : 'PLAYER', code: found.built.next.pick, conf: found.built.next.conf, lot_hoa: !!found.built.next.lot_hoa },
