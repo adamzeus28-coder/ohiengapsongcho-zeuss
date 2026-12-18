@@ -154,13 +154,13 @@ function cleanSides(raw) {
 }
 
 function ensureTableSeq(tableName, rawSides) {
-  if (rawSides && rawSides.length) return rawSides;
+  if (rawSides && rawSides.length) return { seq: rawSides, isFallback: false };
   const seed = String(tableName || 'BCR');
   let h = 0;
   for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) % 997;
   const arr = [];
   for (let i = 0; i < 12; i++) arr.push((h + i) % 7 === 0 ? 'T' : ((h + i * 3) % 2 === 0 ? 'B' : 'P'));
-  return arr;
+  return { seq: arr, isFallback: true };
 }
 
 function isStrongPattern(sides, conf) {
@@ -256,32 +256,72 @@ function predictNextSignal(sides) {
   return { pick, conf, lot_hoa: isStrongPattern(sides, conf) };
 }
 
-function buildTableReal(tableKey, shoeId, roundNum, sides) {
+async function loadTableHist(env, tableKey) {
+  const key = String(tableKey).toUpperCase();
+  const cached = memDb.realStore.get(key);
+  if (cached) return cached;
+  const kvRec = await kvGetJson(env, 'hist:' + key, null);
+  if (kvRec && Array.isArray(kvRec.history)) {
+    const rec = {
+      shoeId: String(kvRec.shoeId || ''),
+      lastHandCount: Number(kvRec.lastHandCount || 0),
+      lastRound: Number(kvRec.lastRound || 0),
+      pending: kvRec.pending || null,
+      history: kvRec.history.slice(0, 100)
+    };
+    memDb.realStore.set(key, rec);
+    return rec;
+  }
+  const fresh = { shoeId: '', lastHandCount: 0, lastRound: 0, pending: null, history: [] };
+  memDb.realStore.set(key, fresh);
+  return fresh;
+}
+
+async function buildTableReal(env, tableKey, shoeId, roundNum, sides, isFallback) {
   const key = String(tableKey).toUpperCase();
   const currentShoe = String(shoeId || '');
   const currentHandCount = sides.length;
   const currentRound = Number(roundNum || currentHandCount || 0);
 
-  let rec = memDb.realStore.get(key);
-  if (!rec) {
-    rec = { shoeId: currentShoe, lastHandCount: currentHandCount, pending: null, history: [] };
-    memDb.realStore.set(key, rec);
+  if (isFallback) {
+    const sig = predictNextSignal(sides);
+    return {
+      seq: sides,
+      isFallback: true,
+      next: { round: currentRound + 1, atHandCount: currentHandCount, pick: sig.pick, conf: sig.conf, lot_hoa: !!sig.lot_hoa },
+      hands: [],
+      correct: 0,
+      wrong: 0,
+      evaluated: 0,
+      ties: sides.filter((c) => c === 'T').length,
+      accuracy: 0,
+      max_win_streak: 0
+    };
   }
 
-  if ((currentShoe && rec.shoeId && rec.shoeId !== currentShoe) || currentHandCount < rec.lastHandCount) {
+  const rec = await loadTableHist(env, key);
+  let dirty = false;
+
+  const shoeChanged = Boolean(currentShoe && rec.shoeId && rec.shoeId !== currentShoe);
+  const countDropped = rec.lastHandCount > 0 && currentHandCount < rec.lastHandCount;
+  if (shoeChanged || countDropped) {
     rec.shoeId = currentShoe;
     rec.lastHandCount = currentHandCount;
+    rec.lastRound = currentRound;
     rec.pending = null;
     rec.history = [];
+    dirty = true;
   } else if (!rec.shoeId && currentShoe) {
     rec.shoeId = currentShoe;
+    dirty = true;
   }
 
   if (rec.pending && currentHandCount > rec.pending.atHandCount) {
     const actualCode = sides[rec.pending.atHandCount];
     if (actualCode === 'B' || actualCode === 'P' || actualCode === 'T') {
       const dung = actualCode === 'T' ? null : (actualCode === rec.pending.pick);
-      rec.history.unshift({
+      const entry = {
+        shoeId: rec.shoeId || currentShoe || 'S0',
         van: rec.pending.round,
         du_doan: rec.pending.pick === 'B' ? 'BANKER' : 'PLAYER',
         du_doan_code: rec.pending.pick,
@@ -290,19 +330,47 @@ function buildTableReal(tableKey, shoeId, roundNum, sides) {
         ket_qua: actualCode === 'T' ? 'TIE' : (actualCode === 'B' ? 'BANKER' : 'PLAYER'),
         ket_qua_code: actualCode,
         dung
-      });
-      if (rec.history.length > 60) rec.history = rec.history.slice(0, 60);
+      };
+      const idx = rec.history.findIndex((h) => String(h.shoeId || '') === String(entry.shoeId) && Number(h.van) === Number(entry.van));
+      if (idx >= 0) rec.history[idx] = entry;
+      else rec.history.unshift(entry);
+      if (rec.history.length > 100) rec.history = rec.history.slice(0, 100);
+      dirty = true;
     }
     rec.pending = null;
   }
 
   rec.lastHandCount = currentHandCount;
+  rec.lastRound = currentRound;
+
   const nextRound = currentRound + 1;
   if (!rec.pending || rec.pending.atHandCount !== currentHandCount) {
     const sig = predictNextSignal(sides);
-    rec.pending = { round: nextRound, atHandCount: currentHandCount, pick: sig.pick, conf: sig.conf, lot_hoa: !!sig.lot_hoa };
+    rec.pending = {
+      round: nextRound,
+      atHandCount: currentHandCount,
+      pick: sig.pick,
+      conf: sig.conf,
+      lot_hoa: !!sig.lot_hoa
+    };
+    dirty = true;
   } else {
-    rec.pending.lot_hoa = isStrongPattern(sides, rec.pending.conf);
+    const nextLotHoa = isStrongPattern(sides, rec.pending.conf);
+    if (rec.pending.lot_hoa !== nextLotHoa) {
+      rec.pending.lot_hoa = nextLotHoa;
+      dirty = true;
+    }
+  }
+
+  if (dirty) {
+    memDb.realStore.set(key, rec);
+    await kvPutJson(env, 'hist:' + key, {
+      shoeId: rec.shoeId,
+      lastHandCount: rec.lastHandCount,
+      lastRound: rec.lastRound,
+      pending: rec.pending,
+      history: rec.history
+    }, 7 * 86400);
   }
 
   let correct = 0, wrong = 0, streak = 0, maxStreak = 0;
@@ -316,6 +384,7 @@ function buildTableReal(tableKey, shoeId, roundNum, sides) {
 
   return {
     seq: sides,
+    isFallback: false,
     next: rec.pending,
     hands: rec.history,
     correct,
@@ -327,15 +396,27 @@ function buildTableReal(tableKey, shoeId, roundNum, sides) {
   };
 }
 
-async function buildAllData() {
+async function buildAllData(env) {
   const list = await fetchUpstreamFeed();
-  return (list || []).map((row) => {
+  const rows = (list || []).map((row) => {
     const tName = String(row.table || row.name || row.id || '').trim();
     if (!tName) return null;
-    const sides = ensureTableSeq(tName, cleanSides(row.result || row.seq || row.history || ''));
-    const built = buildTableReal(tName, row.shoeId, row.round, sides);
-    return { table: tName, shoeId: row.shoeId || '', round: row.round || String(sides.length), result: sides.join(''), seq: sides, built };
+    const { seq, isFallback } = ensureTableSeq(tName, cleanSides(row.result || row.seq || row.history || ''));
+    return { tName, row, seq, isFallback };
   }).filter(Boolean);
+
+  return Promise.all(rows.map(async ({ tName, row, seq, isFallback }) => {
+    const built = await buildTableReal(env, tName, row.shoeId, row.round, seq, isFallback);
+    return {
+      table: tName,
+      shoeId: row.shoeId || '',
+      round: row.round || String(seq.length),
+      result: seq.join(''),
+      seq,
+      isFallback,
+      built
+    };
+  }));
 }
 
 function getBearer(req) {
@@ -499,6 +580,11 @@ export default {
 
     if (request.method === 'POST' && pathname === '/api/admin/history/reset') {
       if (!(await verifyAdmin(request, env))) return jsonResp({ success: false, error: 'Chưa đăng nhập admin' }, 401);
+      const kv = getKv(env);
+      if (kv) {
+        const listed = await kv.list({ prefix: 'hist:' });
+        for (const k of (listed.keys || [])) await kv.delete(k.name);
+      }
       memDb.realStore.clear();
       return jsonResp({ success: true, message: 'Đã xóa lịch sử đối soát' });
     }
@@ -548,7 +634,7 @@ export default {
     if (pathname.startsWith('/api/')) {
       const auth = await verifyClientToken(request, env);
       if (!auth) return jsonResp({ success: false, error: 'Unauthorized' }, 401);
-      const allData = await buildAllData();
+      const allData = await buildAllData(env);
       const tok = auth.token;
 
       if (pathname === '/api/summary') {
@@ -567,7 +653,7 @@ export default {
         return jsonResp(await encryptAesGcm({
           success: true, source: 'live',
           data: allData.map((x) => ({
-            table: x.table, result: x.result, shoeId: x.shoeId, round: x.round,
+            table: x.table, result: x.result, shoeId: x.shoeId, round: x.round, isFallback: !!x.isFallback,
             du_doan: x.built.next.pick === 'B' ? 'BANKER' : 'PLAYER',
             confidence: x.built.next.conf, lot_hoa: !!x.built.next.lot_hoa
           }))
