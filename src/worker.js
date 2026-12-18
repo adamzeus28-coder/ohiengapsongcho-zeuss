@@ -15,6 +15,10 @@ const FALLBACK_TABLES = [
   { table: '02',  shoeId: '202', round: '14', result: 'BBBPBBBPBBBPB' }
 ];
 
+
+const LOGIN_HTML = '<!doctype html>\n<html lang="vi">\n<head>\n  <meta charset="utf-8">\n  <meta name="viewport" content="width=device-width,initial-scale=1">\n  <title>XÃ¡c Thá»±c Key</title>\n  <style>\n    *{box-sizing:border-box}\n    body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f7f5f0;font-family:system-ui,-apple-system,sans-serif;padding:16px}\n    .card{width:100%;max-width:380px;background:#fff;border:3px solid #111;box-shadow:6px 6px 0 #111;padding:24px}\n    h1{margin:0 0 12px;font-size:20px;letter-spacing:.5px}\n    p{margin:0 0 16px;font-size:13px;color:#444}\n    input{width:100%;padding:12px;border:2px solid #111;font-size:15px;font-weight:700;text-transform:uppercase;outline:none;margin-bottom:12px}\n    button{width:100%;padding:12px;border:2px solid #111;background:#ff3b6b;color:#fff;font-weight:800;font-size:15px;cursor:pointer;box-shadow:3px 3px 0 #111}\n    button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #111}\n    .msg{margin-top:12px;font-size:13px;font-weight:600;min-height:18px;color:#d00}\n  </style>\n</head>\n<body>\n  <div class="card" id="gate">\n    <h1>BACCARAT SEXY</h1>\n    <p>Nháº­p key báº£n quyá»n Äá» má» giao diá»n dá»± ÄoÃ¡n.</p>\n    <input id="keyInput" type="text" placeholder="ZEUSS-XXXX" autocomplete="off">\n    <button id="btnActivate">KÃCH HOáº T KEY</button>\n    <div class="msg" id="msg"></div>\n  </div>\n  <script>\n    const keyInput = document.getElementById(\'keyInput\');\n    const btn = document.getElementById(\'btnActivate\');\n    const msg = document.getElementById(\'msg\');\n\n    function getDeviceId() {\n      let id = localStorage.getItem(\'z_did\');\n      if (!id) { id = \'D_\' + Math.random().toString(36).slice(2, 12); localStorage.setItem(\'z_did\', id); }\n      return id;\n    }\n\n    async function loadProtectedApp(token, aesKey) {\n      const res = await fetch(\'/app-core\', {\n        headers: { \'Authorization\': \'Bearer \' + token }\n      });\n      if (!res.ok) throw new Error(\'KhÃ´ng táº£i ÄÆ°á»£c giao diá»n báº£o máº­t\');\n      const html = await res.text();\n      sessionStorage.setItem(\'z_tok\', token);\n      sessionStorage.setItem(\'z_aes\', aesKey);\n      document.open();\n      document.write(html);\n      document.close();\n    }\n\n    async function activate() {\n      const key = (keyInput.value || \'\').trim().toUpperCase();\n      if (!key) { msg.textContent = \'Vui lÃ²ng nháº­p key\'; return; }\n      msg.style.color = \'#111\';\n      msg.textContent = \'Äang xÃ¡c thá»±c key...\';\n      try {\n        const res = await fetch(\'/api/token\', {\n          method: \'POST\',\n          headers: { \'Content-Type\': \'application/json\' },\n          body: JSON.stringify({ key, deviceId: getDeviceId(), domain: location.hostname })\n        });\n        const data = await res.json();\n        if (!res.ok || !data.success) {\n          msg.style.color = \'#d00\';\n          msg.textContent = data.error || \'Key khÃ´ng há»£p lá»\';\n          return;\n        }\n        await loadProtectedApp(data.token, data.aesKey);\n      } catch (e) {\n        msg.style.color = \'#d00\';\n        msg.textContent = e.message || \'Lá»i káº¿t ná»i\';\n      }\n    }\n\n    btn.addEventListener(\'click\', activate);\n    keyInput.addEventListener(\'keydown\', (e) => { if (e.key === \'Enter\') activate(); });\n\n    const savedTok = sessionStorage.getItem(\'z_tok\');\n    const savedAes = sessionStorage.getItem(\'z_aes\');\n    if (savedTok && savedAes) {\n      loadProtectedApp(savedTok, savedAes).catch(() => {\n        sessionStorage.removeItem(\'z_tok\');\n        sessionStorage.removeItem(\'z_aes\');\n      });\n    }\n  </script>\n</body>\n</html>';
+const APP_HTML = '<!doctype html>\n<html lang="vi">\n<head>\n  <meta charset="utf-8">\n  <meta name="viewport" content="width=device-width,initial-scale=1">\n  <title>BACCARAT SEXY - LIVE</title>\n  <style>\n    *{box-sizing:border-box}\n    body{margin:0;background:#f7f5f0;font-family:system-ui,-apple-system,sans-serif;padding:12px;color:#111}\n    .hdr{background:#fff;border:3px solid #111;box-shadow:5px 5px 0 #111;padding:14px;margin-bottom:14px}\n    .hdr h1{margin:0 0 10px;font-size:20px}\n    .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}\n    button,.pill{border:2px solid #111;background:#fff;padding:8px 12px;font-weight:800;font-size:13px;cursor:pointer;box-shadow:3px 3px 0 #111}\n    .pill.live{background:#dcfce7}\n    .pill.acc{background:#fef3c7}\n    .btn-logout{background:#ffe4e6}\n    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}\n    .card{background:#fff;border:3px solid #111;box-shadow:4px 4px 0 #111;padding:12px}\n    .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}\n    .tb{font-weight:900;font-size:16px}\n    .pred{display:inline-block;padding:4px 10px;border:2px solid #111;font-weight:900;font-size:13px;color:#fff}\n    .pred.B{background:#e11d48}\n    .pred.P{background:#2563eb}\n    .meta{font-size:12px;color:#333;font-weight:700;display:flex;justify-content:space-between;margin-top:6px}\n    .lot{margin-top:6px;display:inline-block;background:#fde047;border:2px solid #111;padding:2px 6px;font-size:11px;font-weight:800}\n  </style>\n</head>\n<body>\n  <div class="hdr">\n    <h1>BACCARAT SEXY</h1>\n    <div class="bar">\n      <span class="pill live" id="statusPill">Äang táº£i...</span>\n      <span class="pill acc" id="accPill">Tá»· lá» tháº­t: --% (--/--)</span>\n      <button id="btnRefresh">â» LÃM Má»I</button>\n      <button class="btn-logout" id="btnLogout">THOÃT KEY</button>\n    </div>\n  </div>\n  <div class="grid" id="grid"></div>\n  <script>\n    const tok = sessionStorage.getItem(\'z_tok\') || \'\';\n    const aesB64 = sessionStorage.getItem(\'z_aes\') || \'\';\n    const statusPill = document.getElementById(\'statusPill\');\n    const accPill = document.getElementById(\'accPill\');\n    const grid = document.getElementById(\'grid\');\n\n    function b64ToBytes(b64){\n      const bin = atob(b64);\n      const out = new Uint8Array(bin.length);\n      for(let i=0;i<bin.length;i++) out[i] = bin.charCodeAt(i);\n      return out;\n    }\n\n    async function decPayload(obj){\n      if(!obj || !obj.enc) return obj;\n      const keyBytes = b64ToBytes(aesB64);\n      const iv = b64ToBytes(obj.iv);\n      const tag = b64ToBytes(obj.tag);\n      const cipher = b64ToBytes(obj.cipher);\n      const combined = new Uint8Array(cipher.length + tag.length);\n      combined.set(cipher, 0);\n      combined.set(tag, cipher.length);\n      const ck = await crypto.subtle.importKey(\'raw\', keyBytes, {name:\'AES-GCM\'}, false, [\'decrypt\']);\n      const plain = await crypto.subtle.decrypt({name:\'AES-GCM\', iv}, ck, combined);\n      return JSON.parse(new TextDecoder().decode(plain));\n    }\n\n    async function fetchEnc(path){\n      const r = await fetch(path, { headers: { \'Authorization\': \'Bearer \' + tok } });\n      if(r.status === 401){ logout(); throw new Error(\'Háº¿t phiÃªn\'); }\n      const j = await r.json();\n      return decPayload(j);\n    }\n\n    function logout(){\n      sessionStorage.removeItem(\'z_tok\');\n      sessionStorage.removeItem(\'z_aes\');\n      location.href = \'/\';\n    }\n\n    async function tick(force){\n      try {\n        const q = force ? \'?force=1&_t=\' + Date.now() : \'?_t=\' + Date.now();\n        const [feed, sum] = await Promise.all([\n          fetchEnc(\'/api/dudoan\' + q),\n          fetchEnc(\'/api/summary\' + q)\n        ]);\n        const list = (feed && feed.data) || [];\n        statusPill.textContent = list.length + \' bÃ n hoáº¡t Äá»ng\';\n        const acc = sum && typeof sum.avgAcc === \'number\' ? sum.avgAcc : 0;\n        const ok = sum && sum.totalCorrect || 0;\n        const ev = sum && sum.totalEval || 0;\n        accPill.textContent = \'Tá»· lá» tháº­t: \' + acc + \'% (\' + ok + \'/\' + ev + \')\';\n\n        grid.innerHTML = list.map(t => {\n          const isB = t.du_doan === \'BANKER\';\n          return \'<div class="card">\'\n            + \'<div class="top"><span class="tb">BÃ n \' + t.table + \'</span>\'\n            + \'<span class="pred \' + (isB ? \'B\' : \'P\') + \'">\' + t.du_doan + \'</span></div>\'\n            + \'<div class="meta"><span>Tin cáº­y: \' + t.confidence + \'%</span><span>VÃ¡n: \' + (t.round || \'-\') + \'</span></div>\'\n            + (t.lot_hoa ? \'<span class="lot">Cáº§u máº¡nh / LÃ³t HoÃ </span>\' : \'\')\n            + \'</div>\';\n        }).join(\'\');\n      } catch (e) {\n        statusPill.textContent = \'Lá»i táº£i dá»¯ liá»u\';\n      }\n    }\n\n    document.getElementById(\'btnRefresh\').onclick = () => tick(true);\n    document.getElementById(\'btnLogout\').onclick = logout;\n    tick(true);\n    setInterval(() => tick(false), 4500);\n  </script>\n</body>\n</html>';
+
 const TTL_TOKEN_CACHE_MS = 60 * 1000;
 const TTL_KEY_CACHE_MS   = 60 * 1000;
 const TTL_ADMIN_CACHE_MS = 15 * 60 * 1000;
@@ -410,7 +414,7 @@ async function buildTableReal(env, ctx, tableKey, shoeId, roundNum, sides, isFal
       if (idx >= 0) rec.history[idx] = entry;
       else rec.history.unshift(entry);
       if (rec.history.length > 100) rec.history = rec.history.slice(0, 100);
-      shouldPersistKv = true; // Chá» ghi KV khi chá»t vÃ¡n má»i hoáº·c reset shoe
+      shouldPersistKv = true; // LÆ°u KV ngay khi chá»t vÃ¡n hoáº·c reset shoe
     }
     rec.pending = null;
   }
@@ -429,6 +433,7 @@ async function buildTableReal(env, ctx, tableKey, shoeId, roundNum, sides, isFal
       conf: sig.conf,
       lot_hoa: !!sig.lot_hoa
     };
+    shouldPersistKv = true;
   } else {
     rec.pending.lot_hoa = isStrongPattern(sides, rec.pending.conf);
   }
@@ -611,6 +616,28 @@ export default {
         method: request.method,
         headers: request.headers
       }), env, ctx);
+    }
+
+    if (pathname === '/' || pathname === '/index.html') {
+      return new Response(LOGIN_HTML, {
+        status: 200,
+        headers: {
+          'Content-Type': 'text/html; charset=utf-8',
+          'Cache-Control': 'no-store'
+        }
+      });
+    }
+
+    if (pathname === '/app-core') {
+      const auth = await verifyClientToken(request, env);
+      if (!auth) return new Response('Unauthorized', { status: 401 });
+      return new Response(APP_HTML, {
+        status: 200,
+        headers: {
+          'Content-Type': 'text/html; charset=utf-8',
+          'Cache-Control': 'no-store'
+        }
+      });
     }
 
     if (pathname === '/health') {
