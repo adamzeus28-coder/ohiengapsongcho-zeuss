@@ -582,6 +582,19 @@ export default {
       return serveAsset(request, env, new URL('/taokey.html', url.origin));
     }
 
+    if (pathname === '/g/auth') {
+      const targetUrl = new URL('/auth', url.origin);
+      targetUrl.search = url.search;
+      const init = {
+        method: request.method,
+        headers: request.headers
+      };
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        init.body = request.body;
+      }
+      return this.fetch(new Request(targetUrl.toString(), init), env, ctx);
+    }
+
     if (pathname === '/health') {
       const list = await fetchUpstreamFeed(env, false);
       return jsonResp({ status: 'ok', runtime: 'cloudflare-worker', kv: !!getKv(env), tables: list.length }, 200, request);
@@ -703,11 +716,12 @@ export default {
       return jsonResp({ success: true, message: 'ÄÃ£ xÃ³a lá»ch sá»­ Äá»i soÃ¡t' }, 200, request);
     }
 
-    if (request.method === 'POST' && (pathname === '/api/token' || pathname === '/auth')) {
-      const body = await request.json().catch(() => ({}));
-      const keyCode = String(body.key || '').trim().toUpperCase();
-      const deviceId = String(body.deviceId || '').trim() || ('ANON_' + randomHex(8));
-      const clientHost = normalizeHost(body.domain || request.headers.get('X-Client-Host') || url.hostname);
+    if ((request.method === 'POST' || request.method === 'GET') && (pathname === '/api/token' || pathname === '/auth')) {
+      const body = request.method === 'POST' ? await request.json().catch(() => ({})) : {};
+      const q = url.searchParams;
+      const keyCode = String(body.key || q.get('key') || '').trim().toUpperCase();
+      const deviceId = String(body.deviceId || q.get('deviceId') || '').trim() || ('ANON_' + randomHex(8));
+      const clientHost = normalizeHost(body.domain || q.get('domain') || request.headers.get('X-Client-Host') || url.hostname);
       const keyRec = await getKeyRecord(env, keyCode, true);
       const nowSec = Math.floor(Date.now() / 1000);
       if (!keyRec || keyRec.revoked) return jsonResp({ success: false, error: 'Key khÃ´ng tá»n táº¡i hoáº·c ÄÃ£ bá» thu há»i' }, 404, request);
