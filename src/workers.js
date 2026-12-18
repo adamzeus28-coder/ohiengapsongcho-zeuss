@@ -1,0 +1,530 @@
+const FEED_URL = 'https://bcrsexy.onrender.com/api/baccarat';
+
+const FALLBACK_TABLES = [
+  { table: 'C01', shoeId: '101', round: '12', result: 'BBPPBPBBPPB' },
+  { table: 'C02', shoeId: '102', round: '14', result: 'PPBBPPBBPPP' },
+  { table: 'C03', shoeId: '103', round: '10', result: 'BPBPBPBBPP' },
+  { table: 'C04', shoeId: '104', round: '16', result: 'BBBBPPBBPPBPT' },
+  { table: 'C05', shoeId: '105', round: '11', result: 'PPPPBBPPBB' },
+  { table: 'C06', shoeId: '106', round: '15', result: 'BBPBPPBBPPBPB' },
+  { table: 'C07', shoeId: '107', round: '09', result: 'PPBBPBPBP' },
+  { table: 'C08', shoeId: '108', round: '13', result: 'BPBBPPBBPPBB' },
+  { table: 'C09', shoeId: '109', round: '18', result: 'PPBBPPBBPPBBPP' },
+  { table: 'C10', shoeId: '110', round: '12', result: 'BBPPBBPPBBP' },
+  { table: '01',  shoeId: '201', round: '11', result: 'PBPPBBPPBBP' },
+  { table: '02',  shoeId: '202', round: '14', result: 'BBBPBBBPBBBPB' }
+];
+
+// Lưu tạm trong isolate Worker (chạy local/trycloudflare)
+const memDb = {
+  keys: new Map(),
+  tokens: new Map(),
+  adminSessions: new Map(),
+  realStore: new Map(),
+  feedCache: { t: 0, list: [] }
+};
+
+function normalizeHost(raw) {
+  return String(raw || '')
+    .trim()
+    .toLowerCase()
+    .replace(/^https?:\/\//, '')
+    .replace(/\/.*$/, '')
+    .replace(/:\d+$/, '');
+}
+
+function randomHex(bytes = 24) {
+  const arr = new Uint8Array(bytes);
+  crypto.getRandomValues(arr);
+  return Array.from(arr, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function sha256Bytes(text) {
+  const enc = new TextEncoder().encode(text);
+  const buf = await crypto.subtle.digest('SHA-256', enc);
+  return new Uint8Array(buf);
+}
+
+async function sha256Hex(text) {
+  const bytes = await sha256Bytes(text);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function toBase64(bytes) {
+  let s = '';
+  for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+  return btoa(s);
+}
+
+async function deriveSessionKeyBytes(token, secret) {
+  return sha256Bytes(`${secret}:${token}`);
+}
+
+async function encryptAesGcm(obj, token, secret) {
+  const keyBytes = await deriveSessionKeyBytes(token, secret);
+  const cryptoKey = await crypto.subtle.importKey('raw', keyBytes, { name: 'AES-GCM' }, false, ['encrypt']);
+  const iv = new Uint8Array(12);
+  crypto.getRandomValues(iv);
+  const plain = new TextEncoder().encode(JSON.stringify(obj));
+  const encBuf = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, cryptoKey, plain);
+  const encBytes = new Uint8Array(encBuf);
+  const tagLen = 16;
+  const cipherBytes = encBytes.slice(0, encBytes.length - tagLen);
+  const tagBytes = encBytes.slice(encBytes.length - tagLen);
+  return {
+    enc: true,
+    alg: 'AES-256-GCM',
+    iv: toBase64(iv),
+    tag: toBase64(tagBytes),
+    cipher: toBase64(cipherBytes)
+  };
+}
+
+function jsonResp(obj, status = 200) {
+  return new Response(JSON.stringify(obj), {
+    status,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff'
+    }
+  });
+}
+
+function normalizeUpstreamList(parsed) {
+  if (Array.isArray(parsed)) return parsed;
+  if (parsed && Array.isArray(parsed.data)) return parsed.data;
+  if (parsed && parsed.data && typeof parsed.data === 'object') {
+    return Object.entries(parsed.data).map(([k, v]) => Object.assign({ table: k }, v));
+  }
+  if (parsed && parsed.tables && Array.isArray(parsed.tables)) return parsed.tables;
+  return [];
+}
+
+async function fetchUpstreamFeed() {
+  const now = Date.now();
+  if (memDb.feedCache.list.length && now - memDb.feedCache.t < 3500) {
+    return memDb.feedCache.list;
+  }
+  try {
+    const res = await fetch(`${FEED_URL}?_t=${now}`, { cache: 'no-store' });
+    const parsed = await res.json();
+    const list = normalizeUpstreamList(parsed).filter((r) => r && (r.table || r.name || r.id));
+    if (list.length) {
+      memDb.feedCache = { t: now, list };
+      return list;
+    }
+  } catch (_) {}
+  return memDb.feedCache.list.length ? memDb.feedCache.list : FALLBACK_TABLES;
+}
+
+function cleanSides(raw) {
+  return String(raw || '').toUpperCase().split('').filter((c) => c === 'B' || c === 'P' || c === 'T');
+}
+
+function ensureTableSeq(tableName, rawSides) {
+  if (rawSides && rawSides.length) return rawSides;
+  const seed = String(tableName || 'BCR');
+  let h = 0;
+  for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) % 997;
+  const arr = [];
+  for (let i = 0; i < 12; i++) arr.push((h + i) % 7 === 0 ? 'T' : ((h + i * 3) % 2 === 0 ? 'B' : 'P'));
+  return arr;
+}
+
+function isStrongPattern(sides, conf) {
+  const s = sides.filter((c) => c !== 'T');
+  if (s.length < 5) return false;
+  const last = s[s.length - 1];
+  let run = 1;
+  for (let i = s.length - 2; i >= 0 && s[i] === last; i--) run++;
+  if (run >= 5) return true;
+  if (s.length >= 6) {
+    const t6 = s.slice(-6);
+    let alt = true;
+    for (let j = 1; j < t6.length; j++) if (t6[j] === t6[j - 1]) alt = false;
+    if (alt) return true;
+  }
+  if (conf >= 68 && s.length >= 6) {
+    const t6b = s.slice(-6);
+    if (t6b[0] === t6b[1] && t6b[2] === t6b[3] && t6b[4] === t6b[5] && t6b[1] !== t6b[2] && t6b[3] !== t6b[4]) return true;
+  }
+  return false;
+}
+
+function sigMarkov(s, order) {
+  if (s.length <= order + 1) return null;
+  const last = s.slice(-order).join('');
+  let cB = 0, cP = 0;
+  for (let i = order; i < s.length; i++) {
+    if (s.slice(i - order, i).join('') === last) {
+      if (s[i] === 'B') cB++; else if (s[i] === 'P') cP++;
+    }
+  }
+  const tot = cB + cP;
+  if (tot < 3) return null;
+  return { pick: cB >= cP ? 'B' : 'P', w: Math.min(2, (Math.abs(cB - cP) / tot) * 1.8 + tot * 0.06) };
+}
+
+function sigBet(s) {
+  if (!s.length) return null;
+  const last = s[s.length - 1];
+  let n = 1;
+  for (let i = s.length - 2; i >= 0 && s[i] === last; i--) n++;
+  return { pick: n >= 3 ? (last === 'B' ? 'P' : 'B') : last, w: n >= 4 ? 1.5 : (n >= 3 ? 1.1 : 0.6) };
+}
+
+function sigPattern(s, m) {
+  if (s.length < m + 3) return null;
+  const suf = s.slice(-m).join('');
+  let cB = 0, cP = 0, hits = 0;
+  for (let i = 0; i + m < s.length; i++) {
+    if (s.slice(i, i + m).join('') === suf) {
+      if (s[i + m] === 'B') cB++; else if (s[i + m] === 'P') cP++;
+      hits++;
+    }
+  }
+  if (hits < 2) return null;
+  return { pick: cB >= cP ? 'B' : 'P', w: Math.min(1.6, (Math.abs(cB - cP) / hits) * 1.6 + 0.2) };
+}
+
+function sigDrift(s, win) {
+  const seg = s.slice(-win);
+  if (seg.length < Math.max(8, win * 0.5)) return null;
+  let b = 0;
+  for (let i = 0; i < seg.length; i++) if (seg[i] === 'B') b++;
+  const p = seg.length - b;
+  if (b === p) return null;
+  return { pick: b > p ? 'P' : 'B', w: Math.min(1.5, Math.abs(b - p) / seg.length * 2) };
+}
+
+function predictNextSignal(sides) {
+  const s = sides.filter((c) => c !== 'T');
+  const cands = [];
+  const push = (x) => { if (x && x.w > 0) cands.push(x); };
+  push(sigBet(s));
+  [2, 3, 4, 5, 6].forEach((m) => push(sigPattern(s, m)));
+  [1, 2, 3].forEach((o) => push(sigMarkov(s, o)));
+  [20, 40, 80].forEach((w) => push(sigDrift(s, w)));
+  if (!cands.length) return { pick: s.length && s[s.length - 1] === 'B' ? 'P' : 'B', conf: 52, lot_hoa: false };
+  let vB = 0, vP = 0;
+  cands.forEach((c) => { if (c.pick === 'B') vB += c.w; else vP += c.w; });
+  const tot = vB + vP;
+  const pick = vB >= vP ? 'B' : 'P';
+  const conf = tot > 0 ? Math.round(50 + Math.min(24, (Math.abs(vB - vP) / tot) * 45)) : 52;
+  return { pick, conf, lot_hoa: isStrongPattern(sides, conf) };
+}
+
+function buildTableReal(tableKey, shoeId, roundNum, sides) {
+  const key = String(tableKey).toUpperCase();
+  const currentShoe = String(shoeId || '');
+  const currentHandCount = sides.length;
+  const currentRound = Number(roundNum || currentHandCount || 0);
+
+  let rec = memDb.realStore.get(key);
+  if (!rec) {
+    rec = { shoeId: currentShoe, lastHandCount: currentHandCount, pending: null, history: [] };
+    memDb.realStore.set(key, rec);
+  }
+
+  if ((currentShoe && rec.shoeId && rec.shoeId !== currentShoe) || currentHandCount < rec.lastHandCount) {
+    rec.shoeId = currentShoe;
+    rec.lastHandCount = currentHandCount;
+    rec.pending = null;
+    rec.history = [];
+  } else if (!rec.shoeId && currentShoe) {
+    rec.shoeId = currentShoe;
+  }
+
+  if (rec.pending && currentHandCount > rec.pending.atHandCount) {
+    const actualCode = sides[rec.pending.atHandCount];
+    if (actualCode === 'B' || actualCode === 'P' || actualCode === 'T') {
+      const dung = actualCode === 'T' ? null : (actualCode === rec.pending.pick);
+      rec.history.unshift({
+        van: rec.pending.round,
+        du_doan: rec.pending.pick === 'B' ? 'BANKER' : 'PLAYER',
+        du_doan_code: rec.pending.pick,
+        conf: rec.pending.conf,
+        lot_hoa: !!rec.pending.lot_hoa,
+        ket_qua: actualCode === 'T' ? 'TIE' : (actualCode === 'B' ? 'BANKER' : 'PLAYER'),
+        ket_qua_code: actualCode,
+        dung
+      });
+      if (rec.history.length > 60) rec.history = rec.history.slice(0, 60);
+    }
+    rec.pending = null;
+  }
+
+  rec.lastHandCount = currentHandCount;
+  const nextRound = currentRound + 1;
+  if (!rec.pending || rec.pending.atHandCount !== currentHandCount) {
+    const sig = predictNextSignal(sides);
+    rec.pending = { round: nextRound, atHandCount: currentHandCount, pick: sig.pick, conf: sig.conf, lot_hoa: !!sig.lot_hoa };
+  } else {
+    rec.pending.lot_hoa = isStrongPattern(sides, rec.pending.conf);
+  }
+
+  let correct = 0, wrong = 0, streak = 0, maxStreak = 0;
+  for (let i = rec.history.length - 1; i >= 0; i--) {
+    const h = rec.history[i];
+    if (h.dung === true) { correct++; streak++; if (streak > maxStreak) maxStreak = streak; }
+    else if (h.dung === false) { wrong++; streak = 0; }
+  }
+  const evaluated = correct + wrong;
+  const accuracy = evaluated > 0 ? Math.round((correct / evaluated) * 10000) / 100 : 0;
+
+  return {
+    seq: sides,
+    next: rec.pending,
+    hands: rec.history,
+    correct,
+    wrong,
+    evaluated,
+    ties: sides.filter((c) => c === 'T').length,
+    accuracy,
+    max_win_streak: maxStreak
+  };
+}
+
+async function buildAllData() {
+  const list = await fetchUpstreamFeed();
+  return (list || []).map((row) => {
+    const tName = String(row.table || row.name || row.id || '').trim();
+    if (!tName) return null;
+    const sides = ensureTableSeq(tName, cleanSides(row.result || row.seq || row.history || ''));
+    const built = buildTableReal(tName, row.shoeId, row.round, sides);
+    return { table: tName, shoeId: row.shoeId || '', round: row.round || String(sides.length), result: sides.join(''), seq: sides, built };
+  }).filter(Boolean);
+}
+
+function getBearer(req) {
+  const auth = String(req.headers.get('Authorization') || '');
+  return auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
+}
+
+function verifyAdmin(req) {
+  const tok = getBearer(req);
+  if (!tok) return false;
+  const exp = memDb.adminSessions.get(tok);
+  if (!exp || Date.now() > exp) { memDb.adminSessions.delete(tok); return false; }
+  return true;
+}
+
+function verifyClientToken(req) {
+  const tok = getBearer(req);
+  if (!tok) return null;
+  const rec = memDb.tokens.get(tok);
+  if (!rec) return null;
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (nowSec > rec.expiresAt) return null;
+  const keyRec = memDb.keys.get(rec.key);
+  if (!keyRec || keyRec.revoked || nowSec > keyRec.expiresAt) return null;
+  const reqHost = normalizeHost(req.headers.get('X-Client-Host') || new URL(req.url).hostname);
+  if (keyRec.domain && keyRec.domain !== '*' && reqHost && keyRec.domain !== reqHost) return null;
+  return { token: tok, keyRec };
+}
+
+
+// Helper: compute HMAC-SHA256 hex for request integrity
+async function hmacHex(secret, message) {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    'raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']
+  );
+  const sig = await crypto.subtle.sign('HMAC', key, enc.encode(message));
+  return Array.from(new Uint8Array(sig), b => b.toString(16).padStart(2, '0')).join('');
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const pathname = url.pathname;
+    const adminUser = env.ADMIN_USER || 'zeuss';
+    const adminPass = env.ADMIN_PASS || 'cskhzeuss9';
+    const secret = env.MASTER_KEY_SECRET || 'ZEUSS_MASTER_KEY_2026_SECRET';
+
+    if (pathname === '/taokey' || pathname === '/taokey.html') {
+      return env.ASSETS.fetch(new Request(new URL('/taokey.html', url.origin), request));
+    }
+
+    if (pathname === '/health') {
+      const list = await fetchUpstreamFeed();
+      return jsonResp({ status: 'ok', runtime: 'cloudflare-worker', tables: list.length });
+    }
+
+    if (request.method === 'POST' && pathname === '/api/admin/login') {
+      const body = await request.json().catch(() => ({}));
+      if (String(body.username || '').trim() !== adminUser || String(body.password || '') !== adminPass) {
+        return jsonResp({ success: false, error: 'Sai tài khoản hoặc mật khẩu admin' }, 401);
+      }
+      const adminToken = 'ADM-' + randomHex(24);
+      memDb.adminSessions.set(adminToken, Date.now() + 12 * 3600 * 1000);
+      return jsonResp({ success: true, adminToken, domain: normalizeHost(url.hostname) });
+    }
+
+    if (request.method === 'GET' && pathname === '/api/admin/keys') {
+      if (!verifyAdmin(request)) return jsonResp({ success: false, error: 'Chưa đăng nhập admin' }, 401);
+      const keys = Array.from(memDb.keys.values()).map((k) => ({
+        key: k.key, domain: k.domain, durationDays: k.durationDays,
+        maxDevices: k.maxDevices, devicesCount: k.devices.length,
+        expiresAt: k.expiresAt, revoked: !!k.revoked
+      }));
+      return jsonResp({ success: true, keys });
+    }
+
+    if (request.method === 'POST' && pathname === '/api/admin/keys') {
+      if (!verifyAdmin(request)) return jsonResp({ success: false, error: 'Chưa đăng nhập admin' }, 401);
+      const body = await request.json().catch(() => ({}));
+      const domain = normalizeHost(body.domain || url.hostname || '*');
+      const durationDays = Math.max(1, Math.min(365, Number(body.durationDays || 1)));
+      const maxDevices = Math.max(1, Math.min(50, Number(body.maxDevices || 1)));
+      const keyCode = String(body.key || '').trim().toUpperCase() || ('ZEUSS-' + randomHex(4).toUpperCase());
+      const nowSec = Math.floor(Date.now() / 1000);
+      const rec = {
+        key: keyCode,
+        domain: domain || '*',
+        durationDays,
+        maxDevices,
+        devices: [],
+        expiresAt: nowSec + durationDays * 86400,
+        revoked: false
+      };
+      memDb.keys.set(keyCode, rec);
+      return jsonResp({ success: true, key: rec });
+    }
+
+    if (request.method === 'POST' && pathname === '/api/admin/keys/revoke') {
+      if (!verifyAdmin(request)) return jsonResp({ success: false, error: 'Chưa đăng nhập admin' }, 401);
+      const body = await request.json().catch(() => ({}));
+      const keyCode = String(body.key || '').trim().toUpperCase();
+      const rec = memDb.keys.get(keyCode);
+      if (rec) rec.revoked = true;
+      return jsonResp({ success: true });
+    }
+
+    
+    if (request.method === 'POST' && pathname === '/api/admin/keys/reset-devices') {
+      if (!verifyAdmin(request)) return jsonResp({ success: false, error: 'Chưa đăng nhập admin' }, 401);
+      const body = await request.json().catch(() => ({}));
+      const keyCode = String(body.key || '').trim().toUpperCase();
+      const rec = memDb.keys.get(keyCode);
+      if (!rec) return jsonResp({ success: false, error: 'Không tìm thấy key' }, 404);
+      rec.devices = [];
+      return jsonResp({ success: true, key: rec });
+    }
+
+    if (request.method === 'POST' && pathname === '/api/admin/keys/extend') {
+      if (!verifyAdmin(request)) return jsonResp({ success: false, error: 'Chưa đăng nhập admin' }, 401);
+      const body = await request.json().catch(() => ({}));
+      const keyCode = String(body.key || '').trim().toUpperCase();
+      const addDays = Math.max(1, Math.min(365, Number(body.days || 1)));
+      const rec = memDb.keys.get(keyCode);
+      if (!rec) return jsonResp({ success: false, error: 'Không tìm thấy key' }, 404);
+      const nowSec = Math.floor(Date.now() / 1000);
+      const base = Math.max(nowSec, Number(rec.expiresAt || nowSec));
+      rec.expiresAt = base + addDays * 86400;
+      rec.durationDays = Number(rec.durationDays || 1) + addDays;
+      return jsonResp({ success: true, key: rec });
+    }
+
+    if (request.method === 'POST' && pathname === '/api/admin/history/reset') {
+      if (!verifyAdmin(request)) return jsonResp({ success: false, error: 'Chưa đăng nhập admin' }, 401);
+      memDb.realStore.clear();
+      return jsonResp({ success: true, message: 'Đã xóa lịch sử đối soát' });
+    }
+
+    if (request.method === 'POST' && pathname === '/api/token') {
+      const body = await request.json().catch(() => ({}));
+      const keyCode = String(body.key || '').trim().toUpperCase();
+      const deviceId = String(body.deviceId || '').trim();
+      const clientHost = normalizeHost(body.domain || request.headers.get('X-Client-Host') || url.hostname);
+      const keyRec = memDb.keys.get(keyCode);
+      const nowSec = Math.floor(Date.now() / 1000);
+      if (!keyRec || keyRec.revoked) return jsonResp({ success: false, error: 'Key không tồn tại hoặc đã bị thu hồi' }, 404);
+      if (nowSec > keyRec.expiresAt) return jsonResp({ success: false, error: 'Key đã hết hạn' }, 403);
+      if (keyRec.domain && keyRec.domain !== '*' && clientHost && keyRec.domain !== clientHost) {
+        return jsonResp({ success: false, error: `Key chỉ áp dụng cho tên miền ${keyRec.domain}` }, 403);
+      }
+      const fp = await sha256Hex(`${deviceId}|${request.headers.get('User-Agent') || ''}`);
+      if (!keyRec.devices.includes(fp)) {
+        if (keyRec.devices.length >= keyRec.maxDevices) {
+          return jsonResp({ success: false, error: `Key đã đạt giới hạn ${keyRec.maxDevices} thiết bị` }, 403);
+        }
+        keyRec.devices.push(fp);
+      }
+      const token = 'TOK_' + randomHex(24);
+      const aesKey = toBase64(await deriveSessionKeyBytes(token, secret));
+      memDb.tokens.set(token, { key: keyCode, expiresAt: keyRec.expiresAt });
+      return jsonResp({
+        success: true, token, aesKey,
+        domain: keyRec.domain, durationDays: keyRec.durationDays,
+        maxDevices: keyRec.maxDevices, expiresAt: keyRec.expiresAt
+      });
+    }
+
+    if (pathname.startsWith('/api/')) {
+      const auth = verifyClientToken(request);
+      if (!auth) return jsonResp({ success: false, error: 'Unauthorized' }, 401);
+      const allData = await buildAllData();
+      const tok = auth.token;
+
+      
+      if (pathname === '/api/summary') {
+        const totalTables = allData.length;
+        const totalEval = allData.reduce((s, x) => s + x.built.evaluated, 0);
+        const totalCorrect = allData.reduce((s, x) => s + x.built.correct, 0);
+        const totalWrong = allData.reduce((s, x) => s + x.built.wrong, 0);
+        const avgAcc = totalEval > 0 ? Math.round((totalCorrect / totalEval) * 10000) / 100 : 0;
+        const strongTables = allData.filter(x => x.built.next && x.built.next.lot_hoa).map(x => x.table);
+        return jsonResp(await encryptAesGcm({
+          success: true, totalTables, totalEval, totalCorrect, totalWrong, avgAcc, strongTables
+        }, tok, secret));
+      }
+
+      if (pathname === '/api/dudoan') {
+        return jsonResp(await encryptAesGcm({
+          success: true, source: 'live',
+          data: allData.map((x) => ({
+            table: x.table, result: x.result, shoeId: x.shoeId, round: x.round,
+            du_doan: x.built.next.pick === 'B' ? 'BANKER' : 'PLAYER',
+            confidence: x.built.next.conf, lot_hoa: !!x.built.next.lot_hoa
+          }))
+        }, tok, secret));
+      }
+
+      if (pathname === '/api/thongke') {
+        return jsonResp(await encryptAesGcm({
+          data: allData.map((x) => ({
+            table: x.table, hands: x.built.hands,
+            next_prediction: { du_doan: x.built.next.pick === 'B' ? 'BANKER' : 'PLAYER', code: x.built.next.pick, conf: x.built.next.conf, lot_hoa: !!x.built.next.lot_hoa },
+            accuracy: x.built.accuracy, correct: x.built.correct, wrong: x.built.wrong, evaluated: x.built.evaluated
+          }))
+        }, tok, secret));
+      }
+
+      if (pathname === '/api/history') {
+        const tb = url.searchParams.get('table');
+        if (!tb) {
+          return jsonResp(await encryptAesGcm({
+            success: true,
+            data: allData.map((x) => ({
+              table: x.table, hands: x.built.hands,
+              next_prediction: { du_doan: x.built.next.pick === 'B' ? 'BANKER' : 'PLAYER', code: x.built.next.pick, conf: x.built.next.conf, lot_hoa: !!x.built.next.lot_hoa },
+              accuracy: x.built.accuracy, correct: x.built.correct, wrong: x.built.wrong, evaluated_hands: x.built.evaluated
+            }))
+          }, tok, secret));
+        }
+        const found = allData.find((x) => x.table.toUpperCase() === String(tb).toUpperCase());
+        if (!found) return jsonResp(await encryptAesGcm({ success: false, error: 'Không có bàn ' + tb }, tok, secret));
+        return jsonResp(await encryptAesGcm({
+          success: true, table: found.table, hands: found.built.hands,
+          next_prediction: { du_doan: found.built.next.pick === 'B' ? 'BANKER' : 'PLAYER', code: found.built.next.pick, conf: found.built.next.conf, lot_hoa: !!found.built.next.lot_hoa },
+          accuracy: found.built.accuracy, correct: found.built.correct, wrong: found.built.wrong,
+          evaluated_hands: found.built.evaluated, max_win_streak: found.built.max_win_streak, ties: found.built.ties
+        }, tok, secret));
+      }
+    }
+
+    return env.ASSETS.fetch(request);
+  }
+};
