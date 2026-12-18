@@ -616,7 +616,7 @@ export default {
 
     if (pathname === '/health') {
       const list = await fetchUpstreamFeed(env, false);
-      return jsonResp({ status: 'ok', runtime: 'cloudflare-worker', kv: !!getKv(env), tables: list.length }, 200, request);
+      return jsonResp({ status: 'ok', runtime: 'cloudflare-worker', version: 'v12', kv: !!getKv(env), tables: list.length }, 200, request);
     }
 
     if (request.method === 'POST' && pathname === '/api/admin/login') {
@@ -800,6 +800,45 @@ export default {
         domain: keyRec.domain, durationDays: keyRec.durationDays,
         maxDevices: keyRec.maxDevices, expiresAt: keyRec.expiresAt
       }, 200, request);
+    }
+
+
+    // Compatibility aliases for legacy clients calling /auth, /feed, /metrics
+    if (request.method === 'GET' && (pathname === '/auth' || pathname === '/g/auth' || pathname === '/g/token')) {
+      return jsonResp({ success: false, error: 'Use POST /g/auth with key' }, 405, request);
+    }
+
+    if (pathname === '/feed' || pathname === '/g/feed') {
+      const auth = await verifyClientToken(request, env);
+      if (!auth) return jsonResp({ success: false, error: 'Unauthorized' }, 401, request);
+      const force = url.searchParams.get('force') === '1';
+      const allData = await buildAllData(env, ctx, force);
+      return jsonResp(await encryptAesGcm({
+        success: true, source: 'live',
+        data: allData.map((x) => ({
+          table: x.table, result: x.result, shoeId: x.shoeId, round: x.round, isFallback: !!x.isFallback,
+          du_doan: (x.built.next && x.built.next.pick === 'B') ? 'BANKER' : 'PLAYER',
+          confidence: x.built.next ? x.built.next.conf : 0,
+          lot_hoa: !!(x.built.next && x.built.next.lot_hoa),
+          pending_round: x.built.next ? x.built.next.round : null
+        }))
+      }, auth.token, secret), 200, request);
+    }
+
+    if (pathname === '/metrics' || pathname === '/g/metrics') {
+      const auth = await verifyClientToken(request, env);
+      if (!auth) return jsonResp({ success: false, error: 'Unauthorized' }, 401, request);
+      const force = url.searchParams.get('force') === '1';
+      const allData = await buildAllData(env, ctx, force);
+      const totalTables = allData.length;
+      const totalEval = allData.reduce((s, x) => s + x.built.evaluated, 0);
+      const totalCorrect = allData.reduce((s, x) => s + x.built.correct, 0);
+      const totalWrong = allData.reduce((s, x) => s + x.built.wrong, 0);
+      const avgAcc = totalEval > 0 ? Math.round((totalCorrect / totalEval) * 10000) / 100 : 0;
+      const strongTables = allData.filter((x) => x.built.next && x.built.next.lot_hoa).map((x) => x.table);
+      return jsonResp(await encryptAesGcm({
+        success: true, totalTables, totalEval, totalCorrect, totalWrong, avgAcc, strongTables
+      }, auth.token, secret), 200, request);
     }
 
     if (pathname.startsWith('/api/')) {
