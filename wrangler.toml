@@ -7,8 +7,8 @@ directory = "./public"
 binding = "ASSETS"
 
 [[kv_namespaces]]
-binding = "ZEUSS_KV"
-id = "cfcc1efb1d0842f7b11dc515242f94fd"
+binding = "KEYS_KV"
+id = "690b660254fc4297b0a1278a61124207"
 
 [vars]
 ADMIN_USER = "zeuss"
