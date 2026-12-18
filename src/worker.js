@@ -595,6 +595,24 @@ export default {
       return this.fetch(new Request(targetUrl.toString(), init), env, ctx);
     }
 
+    if (pathname === '/g/feed' || pathname === '/feed') {
+      const targetUrl = new URL('/api/dudoan', url.origin);
+      targetUrl.search = url.search;
+      return this.fetch(new Request(targetUrl.toString(), {
+        method: request.method,
+        headers: request.headers
+      }), env, ctx);
+    }
+
+    if (pathname === '/g/metrics' || pathname === '/metrics') {
+      const targetUrl = new URL('/api/summary', url.origin);
+      targetUrl.search = url.search;
+      return this.fetch(new Request(targetUrl.toString(), {
+        method: request.method,
+        headers: request.headers
+      }), env, ctx);
+    }
+
     if (pathname === '/health') {
       const list = await fetchUpstreamFeed(env, false);
       return jsonResp({ status: 'ok', runtime: 'cloudflare-worker', kv: !!getKv(env), tables: list.length }, 200, request);
