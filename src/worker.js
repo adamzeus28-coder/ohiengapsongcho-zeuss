@@ -564,6 +564,51 @@ function serveAsset(request, env, pathOrUrl) {
   return env.ASSETS.fetch(target);
 }
 
+
+async function notifyTelegramKeyActivation(env, request, keyRec, keyCode, isNewDevice, clientHost) {
+  const botToken = String((env && (env.TELEGRAM_BOT_TOKEN || env.BOT_TOKEN)) || '').trim();
+  const adminId  = String((env && (env.TELEGRAM_ADMIN_ID || env.ADMIN_ID || env.TELEGRAM_CHAT_ID)) || '').trim();
+  if (!botToken || !adminId) return;
+
+  const ip = String(
+    request.headers.get('CF-Connecting-IP') ||
+    request.headers.get('X-Forwarded-For') ||
+    'Unknown'
+  ).split(',')[0].trim();
+
+  const ua = String(request.headers.get('User-Agent') || 'Unknown').slice(0, 90);
+  const expSec = Number(keyRec.expiresAt || 0);
+  const expText = expSec > 0 ? new Date(expSec * 1000).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) : 'Không giới hạn';
+  const devUsed = Array.isArray(keyRec.devices) ? keyRec.devices.length : 1;
+  const devLimit = Number(keyRec.maxDevices || 1);
+  const maskedKey = keyCode.length <= 6 ? keyCode : `${keyCode.slice(0, 3)}***${keyCode.slice(-3)}`;
+  const nowVn = new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
+
+  const text = [
+    'Kích Hoạt Key Thành Công✅',
+    '━━━━━━━━━━━━━━━━━━━━',
+    `🔑 Key: <code>${maskedKey}</code> (${isNewDevice ? 'Thiết bị mới' : 'Đăng nhập lại'})`,
+    `IP📌: <code>${ip}</code>`,
+    `Hạn Sử Dụng 🗓️: <b>${expText}</b>`,
+    `Giới Hạn Thiết Bị 💻 : <b>${devUsed}/${devLimit}</b>`,
+    `🌐 Domain: <code>${clientHost || 'worker'}</code>`,
+    `📱 Thiết bị: <code>${ua}</code>`,
+    `🕒 Thời gian: ${nowVn}`,
+    '🛡️ Trạng thái: <b>ACTIVE • VERIFIED</b>'
+  ].join('\n');
+
+  await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      chat_id: adminId,
+      text,
+      parse_mode: 'HTML',
+      disable_web_page_preview: true
+    })
+  }).catch(() => {});
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -778,13 +823,19 @@ export default {
       }
       keyRec.devices = Array.isArray(keyRec.devices) ? keyRec.devices : [];
       const fp = await sha256Hex(`${deviceId}|${request.headers.get('User-Agent') || ''}`);
-      if (!keyRec.devices.includes(fp)) {
+      const isNewDevice = !keyRec.devices.includes(fp);
+      if (isNewDevice) {
         if (keyRec.devices.length >= Number(keyRec.maxDevices || 1)) {
           return jsonResp({ success: false, error: `Key đã đạt giới hạn ${keyRec.maxDevices} thiết bị` }, 403, request);
         }
         keyRec.devices.push(fp);
         memDb.keys.set(keyCode, { rec: keyRec, fetchedAt: Date.now() });
         await kvPutJson(env, 'key:' + keyCode, keyRec, Math.max(60, Number(keyRec.expiresAt) - nowSec));
+      }
+      if (ctx && typeof ctx.waitUntil === 'function') {
+        ctx.waitUntil(notifyTelegramKeyActivation(env, request, keyRec, keyCode, isNewDevice, clientHost));
+      } else {
+        await notifyTelegramKeyActivation(env, request, keyRec, keyCode, isNewDevice, clientHost);
       }
       const token = 'TOK_' + randomHex(24);
       const aesKey = toBase64(await deriveSessionKeyBytes(token, secret));
