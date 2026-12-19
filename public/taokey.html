@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Quản trị Key • /taokey</title>
+<title>Hệ Thống Tạo Key BCR</title>
 <style>
   body{margin:0;background:#f4f1ea;font-family:system-ui,-apple-system,sans-serif;padding:24px;color:#0d0d0d}
   .box{max-width:780px;margin:auto;background:#fff;border:3px solid #0d0d0d;box-shadow:8px 8px 0 #0d0d0d;padding:22px}
@@ -11,18 +11,34 @@
   .row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
   @media(max-width:640px){.row{grid-template-columns:1fr}}
   label{display:block;font-size:12px;font-weight:800;margin-bottom:4px}
-  input{width:100%;box-sizing:border-box;border:2px solid #0d0d0d;padding:9px 11px;font-weight:700}
+  input,select{width:100%;box-sizing:border-box;border:2px solid #0d0d0d;padding:9px 11px;font-weight:700;background:#fff}
   button{background:#ffde59;border:2px solid #0d0d0d;box-shadow:3px 3px 0 #0d0d0d;padding:10px 14px;font-weight:900;cursor:pointer;text-transform:uppercase}
   .meta{background:#f8fafc;border:2px solid #0d0d0d;padding:12px;margin-bottom:14px;font-weight:800;font-size:13px}
   table{width:100%;border-collapse:collapse;margin-top:14px;font-size:13px}
   th,td{border:2px solid #0d0d0d;padding:8px;text-align:left}
   th{background:#0d0d0d;color:#fff}
   .msg{margin-top:10px;font-weight:800;color:#dc2626}
+  .ver{font-size:10px;color:#999;text-align:center;margin-top:14px;font-family:monospace}
+
+  /* Z BADGE */
+  #z-badge{
+    position:fixed;bottom:6px;right:8px;
+    font-size:11px;font-weight:900;
+    font-family:'Segoe UI',system-ui,sans-serif;
+    color:#0d0d0d;background:#ffde59;
+    border:2px solid #0d0d0d;border-radius:50%;
+    width:22px;height:22px;display:grid;place-items:center;
+    box-shadow:2px 2px 0 #0d0d0d;z-index:99999;
+    user-select:none;pointer-events:none;line-height:1;
+  }
 </style>
 </head>
 <body>
+
+<div id="z-badge" title="Zeuss">Z</div>
+
 <div class="box">
-  <h1>/taokey • Quản lý Key</h1>
+  <h1>Hệ Thống Tạo Key BCR</h1>
 
   <form id="loginPanel" autocomplete="off" onsubmit="event.preventDefault();loginAdmin()">
     <div class="row">
@@ -53,8 +69,15 @@
     </div>
     <div class="row">
       <div>
-        <label>Thời hạn key (ngày)</label>
-        <input id="keyDays" type="number" value="1" min="1" max="365">
+        <label>Thời hạn key</label>
+        <select id="keyDuration" onchange="toggleForever()">
+          <option value="h:1">1 giờ</option>
+          <option value="d:1" selected>1 ngày (24 giờ)</option>
+          <option value="d:3">3 ngày</option>
+          <option value="d:7">7 ngày</option>
+          <option value="d:30">30 ngày</option>
+          <option value="forever">Vĩnh viễn (không hết hạn)</option>
+        </select>
       </div>
       <div>
         <label>Giới hạn thiết bị</label>
@@ -72,6 +95,8 @@
       </thead>
       <tbody id="keyRows"></tbody>
     </table>
+
+    <div class="ver">v21.1 · Zeuss Admin</div>
   </div>
 </div>
 
@@ -105,15 +130,31 @@ async function loginAdmin() {
 }
 
 async function createKey() {
+  const rawDur = $('keyDuration').value;
+  const payload = {
+    domain: ($('keyDomain').value || '*').trim() || '*',
+    key: ($('keyCustom').value || '').trim(),
+    maxDevices: Number($('keyDevices').value || 1)
+  };
+  let durLabel = '';
+  if (rawDur === 'forever') {
+    payload.forever = true;
+    durLabel = 'Vĩnh viễn';
+  } else {
+    const [unit, val] = rawDur.split(':');
+    if (unit === 'h') {
+      payload.durationHours = Number(val);
+      durLabel = val + ' giờ';
+    } else {
+      payload.durationDays = Number(val);
+      durLabel = val + ' ngày';
+    }
+  }
+
   const res = await fetch('/api/admin/keys', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + adminToken },
-    body: JSON.stringify({
-      domain: ($('keyDomain').value || '*').trim() || '*',
-      key: ($('keyCustom').value || '').trim(),
-      durationDays: Number($('keyDays').value || 1),
-      maxDevices: Number($('keyDevices').value || 1)
-    })
+    body: JSON.stringify(payload)
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data.success) {
@@ -122,9 +163,13 @@ async function createKey() {
     return;
   }
   $('keyMsg').style.color = '#15803d';
-  $('keyMsg').textContent = `Đã tạo key: ${data.key.key} (Domain: ${data.key.domain} | Hạn: ${data.key.durationDays} ngày | Max: ${data.key.maxDevices} TB)`;
+  $('keyMsg').textContent = `Đã tạo key: ${data.key.key} (Domain: ${data.key.domain} | Hạn: ${durLabel} | Max: ${data.key.maxDevices} TB)`;
   $('keyCustom').value = '';
   loadKeys();
+}
+
+function toggleForever() {
+  // hook nếu cần
 }
 
 async function revokeKey(key) {
@@ -134,6 +179,18 @@ async function revokeKey(key) {
     body: JSON.stringify({ key })
   });
   loadKeys();
+}
+
+function fmtDuration(k) {
+  if (k.forever) return 'Vĩnh viễn';
+  if (k.durationHours && k.durationHours < 24) return k.durationHours + ' giờ';
+  if (k.durationDays) return k.durationDays + ' ngày';
+  return '-';
+}
+
+function fmtExpires(k) {
+  if (k.forever) return 'Vĩnh viễn';
+  return new Date(k.expiresAt * 1000).toLocaleString('vi-VN');
 }
 
 async function loadKeys() {
@@ -146,9 +203,9 @@ async function loadKeys() {
     <tr>
       <td><b>${k.key}</b></td>
       <td>${k.domain}</td>
-      <td>${new Date(k.expiresAt * 1000).toLocaleString('vi-VN')}</td>
+      <td>${fmtDuration(k)}</td>
       <td>${k.devicesCount}/${k.maxDevices}</td>
-      <td>${k.revoked ? 'Đã khóa' : 'Hoạt động'}</td>
+      <td>${k.revoked ? 'Đã khóa' : (k.forever ? 'Vĩnh viễn' : 'Hoạt động')}</td>
       <td>
         <button type="button" style="background:#e0f2fe;padding:4px 8px;margin-right:4px" onclick="extendKey('${k.key}')">+1 ngày</button>
         <button type="button" style="background:#fef9c3;padding:4px 8px;margin-right:4px" onclick="resetDevices('${k.key}')">Reset TB</button>
