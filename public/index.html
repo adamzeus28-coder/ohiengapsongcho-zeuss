@@ -105,9 +105,31 @@ button,input,select{font:inherit;color:inherit}
 .hist-table{width:100%;border-collapse:collapse;border:var(--border-sm);font-size:12.5px}
 .hist-table th,.hist-table td{padding:7px 8px;border-bottom:1.5px solid #e2e8f0;font-weight:700}
 .hist-table th{background:#0d0d0d;color:#fff;text-align:left}
+
+/* ═══ Z BADGE — chữ Z nhỏ góc dưới phải ═══ */
+#z-badge{
+  position:fixed;
+  bottom:6px; right:8px;
+  font-size:11px; font-weight:900;
+  font-family:'Segoe UI',system-ui,sans-serif;
+  color:#0d0d0d;
+  background:#ffde59;
+  border:2px solid #0d0d0d;
+  border-radius:50%;
+  width:22px; height:22px;
+  display:grid; place-items:center;
+  box-shadow:2px 2px 0 #0d0d0d;
+  z-index:99999;
+  user-select:none;
+  pointer-events:none;
+  line-height:1;
+}
 </style>
 </head>
 <body>
+
+<!-- ═══ Z BADGE ═══ -->
+<div id="z-badge" title="Zeuss">Z</div>
 
 <div class="key-gate" id="keyGate">
   <div class="gate-card">
