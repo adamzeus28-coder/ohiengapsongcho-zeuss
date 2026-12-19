@@ -47,7 +47,7 @@ const ADMIN_HTML = `<!doctype html>
 <div class="wrap">
   <div class="card" id="loginCard">
     <h1>ĐĂNG NHẬP ADMIN</h1>
-    <p class="sub">Quản lý tạo key (hỗ trợ key 1 giờ), gia hạn, reset thiết bị và thu hồi key.</p>
+    <p class="sub">Quản lý tạo key (1h, 1 ngày, 3 ngày, 7 ngày, 30 ngày, vĩnh viễn), gia hạn, reset thiết bị và thu hồi key.</p>
     <div class="row">
       <div class="field">
         <label>Tài khoản</label>
@@ -66,7 +66,7 @@ const ADMIN_HTML = `<!doctype html>
     <div class="card">
       <div class="top-bar">
         <div>
-          <h1>BẢNG QUẢN LÝ KEY • V18</h1>
+          <h1>BẢNG QUẢN LÝ KEY • V20</h1>
           <div class="sub" style="margin:0" id="kvInfo">Đang kiểm tra trạng thái...</div>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -86,13 +86,11 @@ const ADMIN_HTML = `<!doctype html>
           <label>Thời hạn key</label>
           <select id="kDur">
             <option value="h:1">1 giờ</option>
-            <option value="h:3">3 giờ</option>
-            <option value="h:6">6 giờ</option>
-            <option value="h:12">12 giờ</option>
             <option value="d:1" selected>1 ngày (24 giờ)</option>
             <option value="d:3">3 ngày</option>
             <option value="d:7">7 ngày</option>
             <option value="d:30">30 ngày</option>
+            <option value="forever">Vĩnh viễn</option>
           </select>
         </div>
         <div class="field" style="max-width:130px">
@@ -160,7 +158,8 @@ const ADMIN_HTML = `<!doctype html>
       maxDevices: k.maxDevices || 1,
       devicesCount: typeof k.devicesCount === 'number' ? k.devicesCount : (Array.isArray(k.devices) ? k.devices.length : 0),
       expiresAt: k.expiresAt,
-      revoked: !!k.revoked
+      revoked: !!k.revoked,
+      forever: !!k.forever
     }, k);
     if(idx >= 0) arr[idx] = Object.assign({}, arr[idx], norm);
     else arr.unshift(norm);
@@ -187,6 +186,7 @@ const ADMIN_HTML = `<!doctype html>
   }
 
   function fmtDur(k){
+    if(k.forever) return 'Vĩnh viễn';
     const h = Number(k.durationHours || 0);
     if(h > 0 && h < 24) return h + ' giờ';
     if(k.durationDays) return k.durationDays + ' ngày';
@@ -239,13 +239,13 @@ const ADMIN_HTML = `<!doctype html>
       keysBody.innerHTML = list.sort((a,b) => (b.expiresAt||0) - (a.expiresAt||0)).map(k => {
         let st = '<span class="badge b-act">ACTIVE</span>';
         if(k.revoked) st = '<span class="badge b-rev">REVOKED</span>';
-        else if(nowSec > Number(k.expiresAt || 0)) st = '<span class="badge b-exp">HẾT HẠN</span>';
+        else if(!k.forever && nowSec > Number(k.expiresAt || 0)) st = '<span class="badge b-exp">HẾT HẠN</span>';
         return '<tr>'
           + '<td><b>' + k.key + '</b></td>'
           + '<td>' + fmtDur(k) + '</td>'
           + '<td>' + (k.devicesCount||0) + '/' + (k.maxDevices||1) + '</td>'
           + '<td>' + (k.domain||'*') + '</td>'
-          + '<td>' + fmtTime(k.expiresAt) + '</td>'
+          + '<td>' + (k.forever ? 'Vĩnh viễn' : fmtTime(k.expiresAt)) + '</td>'
           + '<td>' + st + '</td>'
           + '<td class="actions">'
           + '<button class="btn-blue btn-sm" onclick="copyKey(\'' + k.key + '\')">Copy</button>'
@@ -321,18 +321,25 @@ const ADMIN_HTML = `<!doctype html>
   document.getElementById('btnCreate').onclick = async () => {
     try {
       const rawDur = document.getElementById('kDur').value;
-      const [unit, val] = rawDur.split(':');
       const payload = {
         key: document.getElementById('kCode').value.trim().toUpperCase(),
         maxDevices: Number(document.getElementById('kMaxDev').value || 1),
         domain: document.getElementById('kDom').value.trim() || '*'
       };
-      if(unit === 'h') payload.durationHours = Number(val);
-      else payload.durationDays = Number(val);
+      let durLabel = '';
+      if(rawDur === 'forever'){
+        payload.forever = true;
+        durLabel = 'Vĩnh viễn';
+      } else {
+        const parts = rawDur.split(':');
+        const unit = parts[0], val = Number(parts[1]);
+        if(unit === 'h'){ payload.durationHours = val; durLabel = val + ' giờ'; }
+        else { payload.durationDays = val; durLabel = val + ' ngày'; }
+      }
 
       const data = await api('/api/admin/keys', { method:'POST', body: JSON.stringify(payload) });
       if(data && data.key) upsertLocalKey(data.key);
-      setMsg(createMsg, 'Đã tạo key: ' + data.key.key + ' (' + (unit === 'h' ? (val + ' giờ') : (val + ' ngày')) + ')', false);
+      setMsg(createMsg, 'Đã tạo key: ' + data.key.key + ' (' + durLabel + ')', false);
       document.getElementById('kCode').value = '';
       loadKeys(true);
     } catch(e){ setMsg(createMsg, e.message, true); }
@@ -445,13 +452,6 @@ const LOGIN_HTML = `<!doctype html>
 </body>
 </html>`;
 
-/* ═══════════════════════════════════════════════════════════
-   APP_HTML - ĐÃ CẬP NHẬT:
-   - Tỷ lệ thắng thật của từng bàn (không còn --%)
-   - Bỏ lịch sử giả dưới chữ dự đoán
-   - Bàn Khuyến Nghị Đánh (confidence cao nhất + cầu mạnh)
-   - Lịch sử dự đoán real-time dạng PiP góc màn hình
-   ═══════════════════════════════════════════════════════════ */
 const APP_HTML = `<!doctype html>
 <html lang="vi">
 <head>
@@ -482,11 +482,9 @@ const APP_HTML = `<!doctype html>
     .acc-row.good{background:#dcfce7}
     .acc-row.bad{background:#fee2e2}
     .lot{margin-top:6px;display:inline-block;background:#fde047;border:2px solid #111;padding:2px 6px;font-size:11px;font-weight:800}
-    /* PiP History */
     #pip-history{position:fixed;bottom:16px;right:16px;width:280px;max-height:340px;background:#fff;border:3px solid #111;box-shadow:5px 5px 0 #111;padding:10px;font-size:12px;z-index:9999;display:flex;flex-direction:column;transition:transform .25s ease}
     #pip-history.mini{width:auto;padding:6px 10px}
     #pip-history.mini .pip-body{display:none}
-    #pip-history.mini #pipToggle{display:inline-block}
     .pip-head{display:flex;justify-content:space-between;align-items:center;font-weight:900;font-size:13px;margin-bottom:6px;border-bottom:2px solid #111;padding-bottom:4px}
     .pip-head .pip-btns{display:flex;gap:4px}
     .pip-head button{border:2px solid #111;background:#fff;padding:2px 6px;font-size:11px;font-weight:900;cursor:pointer;box-shadow:2px 2px 0 #111}
@@ -502,17 +500,16 @@ const APP_HTML = `<!doctype html>
 </head>
 <body>
   <div class="hdr">
-    <h1>BACCARAT SEXY • V19 REAL</h1>
+    <h1>BACCARAT SEXY • V20 REAL</h1>
     <div class="bar">
       <span class="pill live" id="statusPill">Đang tải...</span>
-      <span class="pill acc" id="accPill">Tỷ lệ thật: --% (--/--)</span>
+      <span class="pill acc" id="accPill">Tỷ lệ thật: --% (--/--) </span>
       <button id="btnRefresh">↻ LÀM MỚI</button>
       <button class="btn-logout" id="btnLogout">THOÁT KEY</button>
     </div>
   </div>
   <div class="grid" id="grid"></div>
 
-  <!-- PiP: Lịch sử dự đoán real-time -->
   <div id="pip-history" class="mini">
     <div class="pip-head">
       <span>📊 Lịch sử dự đoán</span>
@@ -578,15 +575,13 @@ const APP_HTML = `<!doctype html>
       location.href = '/';
     }
 
-    // === Real-time Predictions History (in-memory, không quota) ===
-    const pipHistoryMap = new Map(); // key = table|round -> entry
+    const pipHistoryMap = new Map();
 
     function addPipEntry(entry){
       const key = entry.table + '|' + entry.round;
       if(!pipHistoryMap.has(key)){
         pipHistoryMap.set(key, entry);
       } else {
-        // update nếu đã có kết quả
         if(entry.ket_qua) pipHistoryMap.set(key, Object.assign(pipHistoryMap.get(key), entry));
       }
     }
@@ -628,14 +623,11 @@ const APP_HTML = `<!doctype html>
         const list = (feed && Array.isArray(feed.data)) ? feed.data : [];
         statusPill.textContent = list.length + ' bàn hoạt động';
 
-        // Summary real (không còn --%)
         const ev = sum && typeof sum.totalEval === 'number' ? sum.totalEval : 0;
         const ok = sum && typeof sum.totalCorrect === 'number' ? sum.totalCorrect : 0;
         const accText = ev > 0 ? (Number(sum.avgAcc || 0).toFixed(2).replace(/\\.00$/, '') + '%') : '0%';
         accPill.textContent = 'Tỷ lệ thật: ' + accText + ' (' + ok + '/' + ev + ')';
 
-        // === TÌM BÀN KHUYẾN NGHỊ ===
-        // Scoring: confidence + bonus lot_hoa + bonus accuracy > 55%
         let recTable = null;
         let recScore = -1;
         list.forEach(t => {
@@ -643,34 +635,26 @@ const APP_HTML = `<!doctype html>
           const acc = Number(t.accuracy) || 0;
           const evT = Number(t.evaluated) || 0;
           let score = conf;
-          if(t.lot_hoa) score += 15;              // cầu mạnh
-          if(evT >= 5 && acc >= 55) score += 10;  // accuracy tốt
-          if(evT >= 10 && acc >= 60) score += 5;  // accuracy rất tốt
-          if(evT < 3) score -= 8;                 // quá ít data → trừ
+          if(t.lot_hoa) score += 15;
+          if(evT >= 5 && acc >= 55) score += 10;
+          if(evT >= 10 && acc >= 60) score += 5;
+          if(evT < 3) score -= 8;
           if(score > recScore){ recScore = score; recTable = t.table; }
         });
 
-        // === ADD real-time history entries ===
         list.forEach(t => {
           const round = Number(t.round) || 0;
           const duDoan = t.du_doan === 'BANKER' ? 'BANKER' : 'PLAYER';
-          const lastSettled = t.last_settled;
-          // entry dự đoán hiện tại (pending)
           addPipEntry({
-            table: t.table,
-            round: round,
+            table: t.table, round: round,
             du_doan: duDoan,
             du_doan_code: duDoan === 'BANKER' ? 'B' : 'P',
-            ket_qua: null,
-            ket_qua_code: null,
-            dung: null
+            ket_qua: null, ket_qua_code: null, dung: null
           });
-          // nếu có kết quả ván vừa chốt → update
+          const lastSettled = t.last_settled;
           if(lastSettled && lastSettled.van != null && lastSettled.ket_qua_code){
-            const settledKey = t.table + '|' + lastSettled.van;
             addPipEntry({
-              table: t.table,
-              round: Number(lastSettled.van),
+              table: t.table, round: Number(lastSettled.van),
               du_doan: lastSettled.du_doan,
               du_doan_code: lastSettled.du_doan_code,
               ket_qua: lastSettled.ket_qua,
@@ -681,7 +665,6 @@ const APP_HTML = `<!doctype html>
         });
         renderPip();
 
-        // === RENDER CARDS ===
         grid.innerHTML = list.map(t => {
           const isB = t.du_doan === 'BANKER';
           const tbEv = typeof t.evaluated === 'number' ? t.evaluated : 0;
@@ -735,7 +718,7 @@ const memDb = {
   keys: new Map(),
   tokens: new Map(),
   adminSessions: new Map(),
-  realStore: new Map(),    // LƯU TRONG RAM — không ghi KV → không quota
+  realStore: new Map(),
   feedCache: { t: 0, list: [] },
   allDataCache: { t: 0, list: null },
   keysListCache: { t: 0, names: null }
@@ -781,8 +764,13 @@ async function kvListAllKeys(env, force = false) {
 }
 
 function normalizeHost(raw) {
-  return String(raw || '').trim().toLowerCase()
-    .replace(/^https?:\\/\\//, '').replace(/\\/.*$/, '').replace(/:\\d+$/, '');
+  let s = String(raw || '').trim().toLowerCase();
+  s = s.replace('https://', '').replace('http://', '');
+  const slash = s.indexOf('/');
+  if (slash !== -1) s = s.slice(0, slash);
+  const colon = s.indexOf(':');
+  if (colon !== -1) s = s.slice(0, colon);
+  return s;
 }
 
 function hostMatches(candidate, allowed) {
@@ -903,9 +891,7 @@ function ensureTableSeq(tableName, rawSides) {
   return { seq, isFallback: false };
 }
 
-// ═══════════════════════════════════════════════════════════
 // THUẬT TOÁN GIỮ NGUYÊN
-// ═══════════════════════════════════════════════════════════
 function isStrongPattern(sides, conf) {
   const s = sides.filter((c) => c !== 'T');
   if (s.length < 7) return false;
@@ -1064,7 +1050,6 @@ function buildTableReal(tableKey, shoeId, roundNum, sides, isFallback) {
     rec.shoeId = currentShoe;
   }
 
-  // CHỐT VÁN — chỉ tính vào summary, KHÔNG ghi vào KV
   if (rec.pending && currentHandCount > rec.pending.atHandCount) {
     const actualCode = sides[rec.pending.atHandCount];
     if (actualCode === 'B' || actualCode === 'P' || actualCode === 'T') {
@@ -1084,7 +1069,6 @@ function buildTableReal(tableKey, shoeId, roundNum, sides, isFallback) {
       const idx = rec.history.findIndex((h) => String(h.shoeId || '') === String(entry.shoeId) && Number(h.van) === Number(entry.van));
       if (idx >= 0) rec.history[idx] = entry;
       else rec.history.unshift(entry);
-      // KHÔNG giới hạn độ dài history → lưu RAM thôi, không quan tâm quota
     }
     rec.pending = null;
   }
@@ -1124,7 +1108,6 @@ async function buildAllData(env, ctx, force = false) {
   const rows = (list || []).map((row) => {
     const tName = String(row.table || row.name || row.id || '').trim();
     if (!tName) return null;
-    // CHỈ lấy chuỗi ván thực tế, bỏ history giả từ API
     const rawSeq = row.result || row.seq || '';
     const { seq, isFallback } = ensureTableSeq(tName, cleanSides(rawSeq));
     return { tName, row, seq, isFallback };
@@ -1218,7 +1201,7 @@ async function verifyClientToken(req, env) {
   const rec = await verifyStatelessToken('TOK', tok, secret);
   if (!rec || !rec.key) return null;
   const nowSec = Math.floor(Date.now() / 1000);
-  if (nowSec > Number(rec.expiresAt || 0)) return null;
+  if (rec.expiresAt && rec.expiresAt > 0 && nowSec > Number(rec.expiresAt)) return null;
   const cached = memDb.keys.get(String(rec.key).toUpperCase());
   if (cached && cached.rec && cached.rec.revoked) return null;
   const urlHost = normalizeHost(new URL(req.url).hostname);
@@ -1236,7 +1219,8 @@ async function notifyTelegramKeyActivation(env, request, keyRec, keyCode, isNewD
   if (!botToken || !adminId) return;
 
   const expSec = Number(keyRec.expiresAt || 0);
-  const expText = expSec > 0 ? new Date(expSec * 1000).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour12: false }) : 'Không giới hạn';
+  const forever = !!keyRec.forever;
+  const expText = forever ? 'Vĩnh viễn' : (expSec > 0 ? new Date(expSec * 1000).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour12: false }) : 'Không giới hạn');
   const devUsed = Array.isArray(keyRec.devices) ? keyRec.devices.length : 1;
   const devLimit = Number(keyRec.maxDevices || 1);
   const maskedKey = keyCode.length <= 6 ? keyCode : (keyCode.slice(0, 3) + '***' + keyCode.slice(-3));
@@ -1316,7 +1300,7 @@ export default {
         headers: {
           'Content-Type': 'text/html; charset=utf-8',
           'Cache-Control': 'no-store',
-          'X-Worker-Version': 'v19-real-ratios-pip'
+          'X-Worker-Version': 'v20-real-ratios-pip-forever'
         }
       });
     }
@@ -1326,7 +1310,7 @@ export default {
       return jsonResp({
         status: 'ok',
         runtime: 'trycloudflare-worker',
-        version: 'v19-real-ratios-pip',
+        version: 'v20-real-ratios-pip-forever',
         kv: !!getKv(env),
         tables: list.length
       }, 200, request);
@@ -1360,7 +1344,7 @@ export default {
           durationHours: k.durationHours || Math.round((k.durationDays || 1) * 24),
           durationDays: k.durationDays, maxDevices: k.maxDevices,
           devicesCount: (k.devices || []).length,
-          expiresAt: k.expiresAt, revoked: !!k.revoked
+          expiresAt: k.expiresAt, revoked: !!k.revoked, forever: !!k.forever
         });
       }
       for (const [, entry] of memDb.keys.entries()) {
@@ -1372,7 +1356,7 @@ export default {
           durationHours: k.durationHours || Math.round((k.durationDays || 1) * 24),
           durationDays: k.durationDays, maxDevices: k.maxDevices,
           devicesCount: (k.devices || []).length,
-          expiresAt: k.expiresAt, revoked: !!k.revoked
+          expiresAt: k.expiresAt, revoked: !!k.revoked, forever: !!k.forever
         });
       }
       return jsonResp({ success: true, kvBound: !!getKv(env), keys: keys }, 200, request);
@@ -1382,18 +1366,30 @@ export default {
       if (!(await verifyAdmin(request, env))) return jsonResp({ success: false, error: 'Chưa đăng nhập admin' }, 401, request);
       const body = await request.json().catch(() => ({}));
       const domain = normalizeHost(body.domain || '*');
-      const rawHours = Number(body.durationHours || 0);
-      const durationHours = rawHours > 0 ? Math.max(1, Math.min(8760, rawHours)) : Math.max(1, Math.min(365, Number(body.durationDays || 1))) * 24;
-      const durationSec = Math.floor(durationHours * 3600);
-      const durationDays = Math.round((durationHours / 24) * 100) / 100;
+      const isForever = body.forever === true;
       const maxDevices = Math.max(1, Math.min(50, Number(body.maxDevices || 1)));
       const keyCode = String(body.key || '').trim().toUpperCase() || ('ZEUSS-' + randomHex(4).toUpperCase());
       const nowSec = Math.floor(Date.now() / 1000);
+
+      let durationHours = 24, durationDays = 1, expiresAt = nowSec + 86400, forever = false;
+      if (isForever) {
+        forever = true;
+        durationHours = 0;
+        durationDays = 0;
+        expiresAt = 0;
+      } else {
+        const rawHours = Number(body.durationHours || 0);
+        durationHours = rawHours > 0 ? Math.max(1, Math.min(8760, rawHours)) : Math.max(1, Math.min(365, Number(body.durationDays || 1))) * 24;
+        const durationSec = Math.floor(durationHours * 3600);
+        durationDays = Math.round((durationHours / 24) * 100) / 100;
+        expiresAt = nowSec + durationSec;
+      }
+
       const rec = {
         key: keyCode, domain: domain || '*',
         durationHours: durationHours, durationDays: durationDays,
         maxDevices: maxDevices, devices: [],
-        expiresAt: nowSec + durationSec, revoked: false
+        expiresAt: expiresAt, revoked: false, forever: forever
       };
       memDb.keys.set(keyCode, { rec: rec, fetchedAt: Date.now() });
       memDb.keysListCache.t = 0;
@@ -1402,7 +1398,8 @@ export default {
       let kvPersisted = false;
       if (kv) {
         try {
-          await kv.put('key:' + keyCode, JSON.stringify(rec), { expirationTtl: Math.max(60, durationSec + 60) });
+          const kvOpts = forever ? undefined : { expirationTtl: Math.max(60, Math.floor((expiresAt - nowSec) + 60)) };
+          await kv.put('key:' + keyCode, JSON.stringify(rec), kvOpts);
           kvPersisted = true;
         } catch (e) {
           return jsonResp({ success: false, error: 'Lỗi ghi KV: ' + (e && e.message ? e.message : 'kv.put failed') }, 500, request);
@@ -1419,7 +1416,7 @@ export default {
       if (rec) {
         rec.revoked = true;
         memDb.keys.set(keyCode, { rec: rec, fetchedAt: Date.now() });
-        const ttl = Math.max(60, Number(rec.expiresAt || 0) - Math.floor(Date.now() / 1000));
+        const ttl = rec.forever ? 0 : Math.max(60, Number(rec.expiresAt || 0) - Math.floor(Date.now() / 1000));
         await kvPutJson(env, 'key:' + keyCode, rec, ttl);
       }
       return jsonResp({ success: true }, 200, request);
@@ -1433,7 +1430,7 @@ export default {
       if (!rec) return jsonResp({ success: false, error: 'Không tìm thấy key' }, 404, request);
       rec.revoked = false;
       memDb.keys.set(keyCode, { rec: rec, fetchedAt: Date.now() });
-      const ttl = Math.max(60, Number(rec.expiresAt || 0) - Math.floor(Date.now() / 1000));
+      const ttl = rec.forever ? 0 : Math.max(60, Number(rec.expiresAt || 0) - Math.floor(Date.now() / 1000));
       await kvPutJson(env, 'key:' + keyCode, rec, ttl);
       return jsonResp({ success: true, key: rec }, 200, request);
     }
@@ -1446,7 +1443,7 @@ export default {
       if (!rec) return jsonResp({ success: false, error: 'Không tìm thấy key' }, 404, request);
       rec.devices = [];
       memDb.keys.set(keyCode, { rec: rec, fetchedAt: Date.now() });
-      const ttl = Math.max(60, Number(rec.expiresAt || 0) - Math.floor(Date.now() / 1000));
+      const ttl = rec.forever ? 0 : Math.max(60, Number(rec.expiresAt || 0) - Math.floor(Date.now() / 1000));
       await kvPutJson(env, 'key:' + keyCode, rec, ttl);
       return jsonResp({ success: true, key: rec }, 200, request);
     }
@@ -1459,6 +1456,7 @@ export default {
       const addSec = addHours > 0 ? Math.max(3600, Math.floor(addHours * 3600)) : Math.max(1, Math.min(365, Number(body.days || 1))) * 86400;
       const rec = await getKeyRecord(env, keyCode, true);
       if (!rec) return jsonResp({ success: false, error: 'Không tìm thấy key' }, 404, request);
+      if (rec.forever) return jsonResp({ success: true, key: rec, note: 'Key vĩnh viễn không cần gia hạn' }, 200, request);
       const nowSec = Math.floor(Date.now() / 1000);
       const base = Math.max(nowSec, Number(rec.expiresAt || nowSec));
       rec.expiresAt = base + addSec;
@@ -1485,7 +1483,7 @@ export default {
       const keyRec = await getKeyRecord(env, keyCode, false);
       const nowSec = Math.floor(Date.now() / 1000);
       if (!keyRec || keyRec.revoked) return jsonResp({ success: false, error: 'Key không tồn tại hoặc đã bị thu hồi' }, 404, request);
-      if (nowSec > Number(keyRec.expiresAt || 0)) return jsonResp({ success: false, error: 'Key đã hết hạn' }, 403, request);
+      if (!keyRec.forever && nowSec > Number(keyRec.expiresAt || 0)) return jsonResp({ success: false, error: 'Key đã hết hạn' }, 403, request);
       const workerHost = normalizeHost(url.hostname);
       const fwdHost = normalizeHost(request.headers.get('X-Forwarded-Host') || '');
       const allowedDom = String(keyRec.domain || '*').trim().toLowerCase();
@@ -1503,21 +1501,22 @@ export default {
         }
         keyRec.devices.push(fp);
         memDb.keys.set(keyCode, { rec: keyRec, fetchedAt: Date.now() });
-        await kvPutJson(env, 'key:' + keyCode, keyRec, Math.max(60, Number(keyRec.expiresAt) - nowSec));
+        const ttl = keyRec.forever ? 0 : Math.max(60, Number(keyRec.expiresAt) - nowSec);
+        await kvPutJson(env, 'key:' + keyCode, keyRec, ttl);
       }
       if (ctx && typeof ctx.waitUntil === 'function') {
         ctx.waitUntil(notifyTelegramKeyActivation(env, request, keyRec, keyCode, isNewDevice, clientHost));
       } else {
         await notifyTelegramKeyActivation(env, request, keyRec, keyCode, isNewDevice, clientHost);
       }
-      const tokRec = { key: keyCode, domain: keyRec.domain || '*', expiresAt: Number(keyRec.expiresAt) };
+      const tokRec = { key: keyCode, domain: keyRec.domain || '*', expiresAt: Number(keyRec.expiresAt || 0), forever: !!keyRec.forever };
       const token = await createStatelessToken('TOK', tokRec, secret);
       const aesKey = toBase64(await deriveSessionKeyBytes(token, secret));
       memDb.tokens.set(token, { rec: tokRec, fetchedAt: Date.now() });
       return jsonResp({
         success: true, token: token, aesKey: aesKey,
         domain: keyRec.domain, durationHours: keyRec.durationHours, durationDays: keyRec.durationDays,
-        maxDevices: keyRec.maxDevices, expiresAt: keyRec.expiresAt
+        maxDevices: keyRec.maxDevices, expiresAt: keyRec.expiresAt, forever: !!keyRec.forever
       }, 200, request);
     }
 
