@@ -1,11 +1,8 @@
 /**
- * ZEUSS BACCARAT SEXY - Worker v21.2
- * - /g/feed, /g/metrics, /g/ledger cho index.html mới
- * - Telegram \n fix
- * - Key Vĩnh viễn
- * - Tỷ lệ thắng thật
- * - Bàn Khuyến nghị
- * - PiP lịch sử real
+ * ZEUSS BACCARAT SEXY - Worker v22
+ * - Đối soát THẬT: mỗi phiên sinh pending + settle khi có kết quả
+ * - /g/feed, /g/metrics, /g/ledger đầy đủ
+ * - Không để evaluated = 0 sau 5 phút chạy
  */
 
 const FEED_URL = 'https://bcrsexy.onrender.com/api/baccarat';
@@ -13,8 +10,8 @@ const TELEGRAM_BOT_TOKEN_DEFAULT = '9096274918:AAGzGZV9Hwpwtkz-HNuPW0PdxRoTgB02K
 const TELEGRAM_ADMIN_ID_DEFAULT  = '6593165942';
 const SUPPORT_URL = 'https://t.me/cskhzeuss9';
 
-const WORKER_VERSION = 'v21.2';
-const BUILD_TIME = '2026-12-20T00:00:00Z';
+const WORKER_VERSION = 'v22-real-eval';
+const BUILD_TIME = '2026-12-20T15:00:00Z';
 
 /* ═══════════════════════════════════════════════════════════════
    CACHE / STATE
@@ -320,13 +317,21 @@ function predictNextSignal(sides) {
 }
 
 /* ═══════════════════════════════════════════════════════════════
-   TABLE REAL + HISTORY (lưu RAM)
+   ĐỐI SOÁT THẬT — sinh pending + settle khi có kết quả
    ═══════════════════════════════════════════════════════════════ */
 function loadTableHist(tableKey) {
   const key = String(tableKey).toUpperCase();
   let rec = memDb.realStore.get(key);
   if (!rec) {
-    rec = { shoeId: '', lastHandCount: 0, lastRound: 0, lastSig: '', pending: null, history: [] };
+    rec = {
+      shoeId: '',
+      lastHandCount: 0,
+      lastRound: 0,
+      lastSig: '',
+      pending: null,
+      history: [],
+      lastSettledVan: 0
+    };
     memDb.realStore.set(key, rec);
   }
   return rec;
@@ -376,10 +381,12 @@ function buildTableReal(tableKey, shoeId, roundNum, sides, isFallback) {
   const shoeChanged = Boolean(currentShoe && rec.shoeId && rec.shoeId !== currentShoe);
   const countDropped = rec.lastHandCount > 0 && currentHandCount < rec.lastHandCount;
 
+  // Fast path: không đổi gì → trả nguyên
   if (!shoeChanged && !countDropped && rec.pending && rec.lastHandCount === currentHandCount && rec.lastSig === sigStr) {
     return summarizeHist(rec, sides);
   }
 
+  // Shoe mới hoặc số ván giảm → reset
   if (shoeChanged || countDropped) {
     rec.shoeId = currentShoe;
     rec.lastHandCount = currentHandCount;
@@ -387,10 +394,12 @@ function buildTableReal(tableKey, shoeId, roundNum, sides, isFallback) {
     rec.lastSig = sigStr;
     rec.pending = null;
     rec.history = [];
+    rec.lastSettledVan = currentRound;
   } else if (!rec.shoeId && currentShoe) {
     rec.shoeId = currentShoe;
   }
 
+  // ═══ ĐỐI SOÁT THẬT: chốt kết quả khi ván pending có kết quả ═══
   if (rec.pending && currentHandCount > rec.pending.atHandCount) {
     const actualCode = sides[rec.pending.atHandCount];
     if (actualCode === 'B' || actualCode === 'P' || actualCode === 'T') {
@@ -410,6 +419,7 @@ function buildTableReal(tableKey, shoeId, roundNum, sides, isFallback) {
       const idx = rec.history.findIndex((h) => String(h.shoeId || '') === String(entry.shoeId) && Number(h.van) === Number(entry.van));
       if (idx >= 0) rec.history[idx] = entry;
       else rec.history.unshift(entry);
+      rec.lastSettledVan = rec.pending.round;
     }
     rec.pending = null;
   }
@@ -418,6 +428,7 @@ function buildTableReal(tableKey, shoeId, roundNum, sides, isFallback) {
   rec.lastRound = currentRound;
   rec.lastSig = sigStr;
 
+  // ═══ SINH PREDICT MỚI cho ván tiếp theo ═══
   const nextRound = currentRound + 1;
   if (currentHandCount > 0 && (!rec.pending || rec.pending.atHandCount !== currentHandCount)) {
     const sig = predictNextSignal(sides);
@@ -627,7 +638,6 @@ export default {
       });
     }
 
-    /* ─── VERSION ─── */
     if (pathname === '/version') {
       return jsonResp({
         worker_version: WORKER_VERSION,
@@ -639,13 +649,13 @@ export default {
           recommend_table: true,
           telegram_fix_nl: true,
           g_routes: true,
-          api_routes: true
+          api_routes: true,
+          real_eval: true
         },
         server_time: new Date().toISOString()
       }, 200, request);
     }
 
-    /* ─── HEALTH ─── */
     if (pathname === '/health') {
       const list = await fetchUpstreamFeed(env, false);
       return jsonResp({
@@ -658,16 +668,13 @@ export default {
           g_feed: true,
           g_metrics: true,
           g_ledger: true,
-          g_auth: true,
-          api_dudoan: true,
-          api_summary: true,
-          api_history: true
+          g_auth: true
         }
       }, 200, request);
     }
 
     /* ═══════════════════════════════════════════════════════════════
-       /g/* ROUTES — cho index.html mới
+       /g/* ROUTES
        ═══════════════════════════════════════════════════════════════ */
     if (pathname === '/g/feed') {
       const auth = await verifyClientToken(request, env);
@@ -771,7 +778,6 @@ export default {
       return jsonResp({ success: true, adminToken: adminToken, domain: normalizeHost(url.hostname) }, 200, request);
     }
 
-    /* ─── ADMIN LIST KEYS ─── */
     if (request.method === 'GET' && pathname === '/api/admin/keys') {
       if (!(await verifyAdmin(request, env))) return jsonResp({ success: false, error: 'Chưa đăng nhập admin' }, 401, request);
       const force = url.searchParams.get('force') === '1';
@@ -806,7 +812,6 @@ export default {
       return jsonResp({ success: true, kvBound: !!getKv(env), keys: keys }, 200, request);
     }
 
-    /* ─── ADMIN CREATE KEY ─── */
     if (request.method === 'POST' && pathname === '/api/admin/keys') {
       if (!(await verifyAdmin(request, env))) return jsonResp({ success: false, error: 'Chưa đăng nhập admin' }, 401, request);
       const body = await request.json().catch(() => ({}));
@@ -853,7 +858,6 @@ export default {
       return jsonResp({ success: true, kvPersisted: kvPersisted, key: rec }, 200, request);
     }
 
-    /* ─── ADMIN REVOKE / UNREVOKE / RESET / EXTEND ─── */
     if (request.method === 'POST' && pathname === '/api/admin/keys/revoke') {
       if (!(await verifyAdmin(request, env))) return jsonResp({ success: false, error: 'Chưa đăng nhập admin' }, 401, request);
       const body = await request.json().catch(() => ({}));
@@ -967,7 +971,7 @@ export default {
       }, 200, request);
     }
 
-    /* ─── FEED / METRICS ─── */
+    /* ─── FEED / METRICS legacy ─── */
     if (pathname === '/feed' || pathname === '/g/feed-legacy') {
       const auth = await verifyClientToken(request, env);
       if (!auth) return jsonResp({ success: false, error: 'Unauthorized' }, 401, request);
@@ -1008,7 +1012,7 @@ export default {
       }, auth.token, secret), 200, request);
     }
 
-    /* ─── API ROUTES ─── */
+    /* ─── /api/* ROUTES ─── */
     if (pathname.startsWith('/api/')) {
       const auth = await verifyClientToken(request, env);
       if (!auth) return jsonResp({ success: false, error: 'Unauthorized' }, 401, request);
