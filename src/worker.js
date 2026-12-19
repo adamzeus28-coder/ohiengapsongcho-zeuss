@@ -1,16 +1,31 @@
-const FEED_URL = 'https://bcrsexy.onrender.com/api/baccarat';
+/**
+ * ZEUSS BACCARAT SEXY - Worker v21
+ * - Fix Telegram \n (dùng newline thật)
+ * - Bỏ static asset dependency (tự trả HTML)
+ * - Thêm key Vĩnh viễn
+ * - Tỷ lệ thắng thật từng bàn (không --%)
+ * - Bàn Khuyến nghị Đánh
+ * - PiP lịch sử dự đoán real-time
+ * - Bỏ lịch sử giả
+ * - Thuật toán giữ nguyên 100%
+ */
 
+const FEED_URL = 'https://bcrsexy.onrender.com/api/baccarat';
 const TELEGRAM_BOT_TOKEN_DEFAULT = '9096274918:AAGzGZV9Hwpwtkz-HNuPW0PdxRoTgB02KeY';
 const TELEGRAM_ADMIN_ID_DEFAULT  = '6593165942';
 const SUPPORT_URL = 'https://t.me/cskhzeuss9';
 
-const FALLBACK_TABLES = [];
+const WORKER_VERSION = 'v21-force-update';
+
+/* ═══════════════════════════════════════════════════════════════
+   HTML TEMPLATES
+   ═══════════════════════════════════════════════════════════════ */
 const ADMIN_HTML = `<!doctype html>
 <html lang="vi">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>ADMIN - QUẢN LÝ KEY</title>
+  <title>ADMIN - QUẢN LÝ KEY V21</title>
   <style>
     *{box-sizing:border-box}
     body{margin:0;min-height:100vh;background:#f7f5f0;font-family:system-ui,-apple-system,sans-serif;padding:16px;color:#111}
@@ -37,7 +52,7 @@ const ADMIN_HTML = `<!doctype html>
     th,td{border:2px solid #111;padding:8px;text-align:left;white-space:nowrap}
     th{background:#fef3c7;font-weight:900}
     .badge{display:inline-block;padding:2px 6px;border:2px solid #111;font-size:11px;font-weight:800}
-    .b-act{background:#dcfce7}.b-rev{background:#ffe4e6}.b-exp{background:#e2e8f0}
+    .b-act{background:#dcfce7}.b-rev{background:#ffe4e6}.b-exp{background:#e2e8f0}.b-for{background:#fef3c7}
     .hide{display:none}
     .top-bar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px}
     .actions{display:flex;gap:5px}
@@ -47,11 +62,11 @@ const ADMIN_HTML = `<!doctype html>
 <div class="wrap">
   <div class="card" id="loginCard">
     <h1>ĐĂNG NHẬP ADMIN</h1>
-    <p class="sub">Quản lý tạo key (1h, 1 ngày, 3 ngày, 7 ngày, 30 ngày, vĩnh viễn), gia hạn, reset thiết bị và thu hồi key.</p>
+    <p class="sub">Quản lý key: 1h, 1 ngày, 3 ngày, 7 ngày, 30 ngày, vĩnh viễn.</p>
     <div class="row">
       <div class="field">
         <label>Tài khoản</label>
-        <input id="u" type="text" value="admin" autocomplete="username">
+        <input id="u" type="text" value="zeuss" autocomplete="username">
       </div>
       <div class="field">
         <label>Mật khẩu</label>
@@ -66,8 +81,8 @@ const ADMIN_HTML = `<!doctype html>
     <div class="card">
       <div class="top-bar">
         <div>
-          <h1>BẢNG QUẢN LÝ KEY • V20</h1>
-          <div class="sub" style="margin:0" id="kvInfo">Đang kiểm tra trạng thái...</div>
+          <h1>BẢNG QUẢN LÝ KEY • V21</h1>
+          <div class="sub" style="margin:0" id="kvInfo">Đang kiểm tra...</div>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button class="btn-sec" id="btnReload">↻ Tải lại</button>
@@ -90,7 +105,7 @@ const ADMIN_HTML = `<!doctype html>
             <option value="d:3">3 ngày</option>
             <option value="d:7">7 ngày</option>
             <option value="d:30">30 ngày</option>
-            <option value="forever">Vĩnh viễn</option>
+            <option value="forever">Vĩnh viễn (không hết hạn)</option>
           </select>
         </div>
         <div class="field" style="max-width:130px">
@@ -238,8 +253,10 @@ const ADMIN_HTML = `<!doctype html>
       const nowSec = Math.floor(Date.now() / 1000);
       keysBody.innerHTML = list.sort((a,b) => (b.expiresAt||0) - (a.expiresAt||0)).map(k => {
         let st = '<span class="badge b-act">ACTIVE</span>';
-        if(k.revoked) st = '<span class="badge b-rev">REVOKED</span>';
-        else if(!k.forever && nowSec > Number(k.expiresAt || 0)) st = '<span class="badge b-exp">HẾT HẠN</span>';
+        let stCls = 'b-act';
+        if(k.revoked){ st = '<span class="badge b-rev">REVOKED</span>'; }
+        else if(k.forever){ st = '<span class="badge b-for">VĨNH VIỄN</span>'; }
+        else if(nowSec > Number(k.expiresAt || 0)){ st = '<span class="badge b-exp">HẾT HẠN</span>'; }
         return '<tr>'
           + '<td><b>' + k.key + '</b></td>'
           + '<td>' + fmtDur(k) + '</td>'
@@ -248,10 +265,10 @@ const ADMIN_HTML = `<!doctype html>
           + '<td>' + (k.forever ? 'Vĩnh viễn' : fmtTime(k.expiresAt)) + '</td>'
           + '<td>' + st + '</td>'
           + '<td class="actions">'
-          + '<button class="btn-blue btn-sm" onclick="copyKey(\'' + k.key + '\')">Copy</button>'
-          + '<button class="btn-green btn-sm" onclick="extendKey(\'' + k.key + '\', 1)">+1h</button>'
-          + '<button class="btn-sec btn-sm" onclick="resetDev(\'' + k.key + '\')">Reset TB</button>'
-          + (k.revoked ? '<button class="btn-green btn-sm" onclick="unrevokeKey(\'' + k.key + '\')">Mở khoá</button>' : '<button class="btn-sm" onclick="revokeKey(\'' + k.key + '\')">Thu hồi</button>')
+          + '<button class="btn-blue btn-sm" onclick="copyKey(\\'' + k.key + '\\')">Copy</button>'
+          + '<button class="btn-green btn-sm" onclick="extendKey(\\'' + k.key + '\\', 1)">+1h</button>'
+          + '<button class="btn-sec btn-sm" onclick="resetDev(\\'' + k.key + '\\')">Reset TB</button>'
+          + (k.revoked ? '<button class="btn-green btn-sm" onclick="unrevokeKey(\\'' + k.key + '\\')">Mở khoá</button>' : '<button class="btn-sm" onclick="revokeKey(\\'' + k.key + '\\')">Thu hồi</button>')
           + '</td>'
           + '</tr>';
       }).join('');
@@ -366,7 +383,7 @@ const LOGIN_HTML = `<!doctype html>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Xác Thực Key</title>
+  <title>Xác Thực Key V21</title>
   <style>
     *{box-sizing:border-box}
     body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f7f5f0;font-family:system-ui,-apple-system,sans-serif;padding:16px}
@@ -377,6 +394,7 @@ const LOGIN_HTML = `<!doctype html>
     button{width:100%;padding:12px;border:2px solid #111;background:#ff3b6b;color:#fff;font-weight:800;font-size:15px;cursor:pointer;box-shadow:3px 3px 0 #111}
     button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #111}
     .msg{margin-top:12px;font-size:13px;font-weight:600;min-height:18px;color:#d00}
+    .ver{font-size:9px;color:#999;text-align:center;margin-top:10px;font-family:monospace}
   </style>
 </head>
 <body>
@@ -386,6 +404,7 @@ const LOGIN_HTML = `<!doctype html>
     <input id="keyInput" type="text" placeholder="ZEUSS-XXXX" autocomplete="off">
     <button id="btnActivate">KÍCH HOẠT KEY</button>
     <div class="msg" id="msg"></div>
+    <div class="ver">v21-force-update</div>
   </div>
   <script>
     const keyInput = document.getElementById('keyInput');
@@ -457,7 +476,7 @@ const APP_HTML = `<!doctype html>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>BACCARAT SEXY - LIVE</title>
+  <title>BACCARAT SEXY - LIVE V21</title>
   <style>
     *{box-sizing:border-box}
     body{margin:0;background:#f7f5f0;font-family:system-ui,-apple-system,sans-serif;padding:12px;color:#111}
@@ -467,6 +486,7 @@ const APP_HTML = `<!doctype html>
     button,.pill{border:2px solid #111;background:#fff;padding:8px 12px;font-weight:800;font-size:13px;cursor:pointer;box-shadow:3px 3px 0 #111}
     .pill.live{background:#dcfce7}
     .pill.acc{background:#fef3c7}
+    .pill.rec{background:#fde047}
     .btn-logout{background:#ffe4e6}
     .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(275px,1fr));gap:12px}
     .card{background:#fff;border:3px solid #111;box-shadow:4px 4px 0 #111;padding:12px}
@@ -496,17 +516,20 @@ const APP_HTML = `<!doctype html>
     .pip-row .bad{color:#dc2626}
     .pip-row .tie{color:#475569}
     .pip-empty{color:#666;font-style:italic;padding:8px;text-align:center}
+    .ver{font-size:9px;color:#999;text-align:center;margin-top:8px;font-family:monospace}
   </style>
 </head>
 <body>
   <div class="hdr">
-    <h1>BACCARAT SEXY • V20 REAL</h1>
+    <h1>BACCARAT SEXY • V21 REAL</h1>
     <div class="bar">
       <span class="pill live" id="statusPill">Đang tải...</span>
       <span class="pill acc" id="accPill">Tỷ lệ thật: --% (--/--) </span>
+      <span class="pill rec" id="recPill">⭐ Khuyến nghị: --</span>
       <button id="btnRefresh">↻ LÀM MỚI</button>
       <button class="btn-logout" id="btnLogout">THOÁT KEY</button>
     </div>
+    <div class="ver">v21-force-update</div>
   </div>
   <div class="grid" id="grid"></div>
 
@@ -527,6 +550,7 @@ const APP_HTML = `<!doctype html>
     const aesB64 = window.__Z_AES || (function(){try{return sessionStorage.getItem('z_aes')||'';}catch(_){return '';}})();
     const statusPill = document.getElementById('statusPill');
     const accPill = document.getElementById('accPill');
+    const recPill = document.getElementById('recPill');
     const grid = document.getElementById('grid');
     const pipHistory = document.getElementById('pip-history');
     const pipBody = document.getElementById('pipBody');
@@ -641,6 +665,7 @@ const APP_HTML = `<!doctype html>
           if(evT < 3) score -= 8;
           if(score > recScore){ recScore = score; recTable = t.table; }
         });
+        recPill.textContent = recTable ? ('⭐ Khuyến nghị: Bàn ' + recTable) : '⭐ Khuyến nghị: --';
 
         list.forEach(t => {
           const round = Number(t.round) || 0;
@@ -693,6 +718,9 @@ const APP_HTML = `<!doctype html>
 </body>
 </html>`;
 
+/* ═══════════════════════════════════════════════════════════════
+   CACHE / STATE
+   ═══════════════════════════════════════════════════════════════ */
 const TTL_TOKEN_CACHE_MS = 5 * 60 * 1000;
 const TTL_KEY_CACHE_MS   = 30 * 60 * 1000;
 const TTL_KEYS_LIST_MS   = 10 * 60 * 1000;
@@ -717,13 +745,15 @@ function allowRate(req, scope, limit = 30, windowSec = 60) {
 const memDb = {
   keys: new Map(),
   tokens: new Map(),
-  adminSessions: new Map(),
   realStore: new Map(),
   feedCache: { t: 0, list: [] },
   allDataCache: { t: 0, list: null },
   keysListCache: { t: 0, names: null }
 };
 
+/* ═══════════════════════════════════════════════════════════════
+   KV HELPERS
+   ═══════════════════════════════════════════════════════════════ */
 function getKv(env) {
   return (env && (env.KEYS_KV || env.ZEUSS_KV)) || null;
 }
@@ -763,6 +793,9 @@ async function kvListAllKeys(env, force = false) {
   return out;
 }
 
+/* ═══════════════════════════════════════════════════════════════
+   HELPERS
+   ═══════════════════════════════════════════════════════════════ */
 function normalizeHost(raw) {
   let s = String(raw || '').trim().toLowerCase();
   s = s.replace('https://', '').replace('http://', '');
@@ -847,6 +880,22 @@ function jsonResp(obj, status = 200, request = null) {
   });
 }
 
+function htmlResp(html, version) {
+  return new Response(html, {
+    status: 200,
+    headers: {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
+      'Pragma': 'no-cache',
+      'Expires': '0',
+      'X-Worker-Version': version || WORKER_VERSION
+    }
+  });
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   UPSTREAM FEED
+   ═══════════════════════════════════════════════════════════════ */
 function normalizeUpstreamList(parsed) {
   if (Array.isArray(parsed)) return parsed;
   if (parsed && Array.isArray(parsed.data)) return parsed.data;
@@ -891,7 +940,9 @@ function ensureTableSeq(tableName, rawSides) {
   return { seq, isFallback: false };
 }
 
-// THUẬT TOÁN GIỮ NGUYÊN
+/* ═══════════════════════════════════════════════════════════════
+   THUẬT TOÁN DỰ ĐOÁN (GIỮ NGUYÊN)
+   ═══════════════════════════════════════════════════════════════ */
 function isStrongPattern(sides, conf) {
   const s = sides.filter((c) => c !== 'T');
   if (s.length < 7) return false;
@@ -981,6 +1032,9 @@ function predictNextSignal(sides) {
   return { pick, conf, lot_hoa: isStrongPattern(sides, conf) };
 }
 
+/* ═══════════════════════════════════════════════════════════════
+   TABLE REAL + HISTORY (lưu RAM, không quota KV)
+   ═══════════════════════════════════════════════════════════════ */
 function loadTableHist(tableKey) {
   const key = String(tableKey).toUpperCase();
   let rec = memDb.realStore.get(key);
@@ -1130,6 +1184,9 @@ async function buildAllData(env, ctx, force = false) {
   return builtAll;
 }
 
+/* ═══════════════════════════════════════════════════════════════
+   TOKEN
+   ═══════════════════════════════════════════════════════════════ */
 function getBearer(req) {
   const auth = String(req.headers.get('Authorization') || '');
   return auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
@@ -1213,6 +1270,9 @@ async function verifyClientToken(req, env) {
   return { token: tok, keyRec: rec };
 }
 
+/* ═══════════════════════════════════════════════════════════════
+   TELEGRAM NOTI — FIX \n
+   ═══════════════════════════════════════════════════════════════ */
 async function notifyTelegramKeyActivation(env, request, keyRec, keyCode, isNewDevice, clientHost) {
   const botToken = String((env && (env.TELEGRAM_BOT_TOKEN || env.BOT_TOKEN)) || TELEGRAM_BOT_TOKEN_DEFAULT).trim();
   const adminId  = String((env && (env.TELEGRAM_ADMIN_ID || env.ADMIN_ID || env.TELEGRAM_CHAT_ID)) || TELEGRAM_ADMIN_ID_DEFAULT).trim();
@@ -1229,7 +1289,8 @@ async function notifyTelegramKeyActivation(env, request, keyRec, keyCode, isNewD
   const host = normalizeHost(clientHost || reqUrl.hostname);
   const webUrl = host ? ('https://' + host) : reqUrl.origin;
 
-  const text = [
+  const NL = String.fromCharCode(10);
+  const lines = [
     'Kích Hoạt Key Thành Công✅',
     '━━━━━━━━━━━━━━━━━━━━',
     '🔑 Key: <code>' + maskedKey + '</code> (' + (isNewDevice ? 'Thiết bị mới' : 'Đăng nhập lại') + ')',
@@ -1238,7 +1299,8 @@ async function notifyTelegramKeyActivation(env, request, keyRec, keyCode, isNewD
     'Giới Hạn Thiết Bị 💻 : <b>' + devUsed + '/' + devLimit + '</b>',
     '🕒 Thời gian: ' + nowVn,
     '🛡️ Trạng thái: <b>ACTIVE • VERIFIED</b>'
-  ].join('\\n');
+  ];
+  const text = lines.join(NL);
 
   const replyMarkup = {
     inline_keyboard: [[
@@ -1260,12 +1322,15 @@ async function notifyTelegramKeyActivation(env, request, keyRec, keyCode, isNewD
   }).catch(() => {});
 }
 
+/* ═══════════════════════════════════════════════════════════════
+   MAIN FETCH
+   ═══════════════════════════════════════════════════════════════ */
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const pathname = url.pathname;
-    const adminUser = (env && env.ADMIN_USER) || 'admin';
-    const adminPass = (env && env.ADMIN_PASS) || 'admin123';
+    const adminUser = (env && env.ADMIN_USER) || 'zeuss';
+    const adminPass = (env && env.ADMIN_PASS) || 'cskhzeuss9';
     const secret = (env && env.MASTER_KEY_SECRET) || 'TRYCLOUDFLARE_DEFAULT_SECRET';
 
     if (request.method === 'OPTIONS') {
@@ -1275,18 +1340,13 @@ export default {
       });
     }
 
+    /* ─── HTML ROUTES (tự trả, KHÔNG dùng ASSETS) ─── */
     if (pathname === '/taokey' || pathname === '/taokey.html') {
-      return new Response(ADMIN_HTML, {
-        status: 200,
-        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }
-      });
+      return htmlResp(ADMIN_HTML, 'admin-' + WORKER_VERSION);
     }
 
     if (pathname === '/' || pathname === '/index.html') {
-      return new Response(LOGIN_HTML, {
-        status: 200,
-        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }
-      });
+      return htmlResp(LOGIN_HTML, 'login-' + WORKER_VERSION);
     }
 
     if (pathname === '/app-core') {
@@ -1295,27 +1355,43 @@ export default {
       const aesKey = toBase64(await deriveSessionKeyBytes(auth.token, secret));
       const bootScript = '<script>window.__Z_TOK=' + JSON.stringify(auth.token) + ';window.__Z_AES=' + JSON.stringify(aesKey) + ';</script>';
       const html = APP_HTML.replace('<script>', bootScript);
-      return new Response(html, {
-        status: 200,
-        headers: {
-          'Content-Type': 'text/html; charset=utf-8',
-          'Cache-Control': 'no-store',
-          'X-Worker-Version': 'v20-real-ratios-pip-forever'
-        }
-      });
+      return htmlResp(html, 'app-' + WORKER_VERSION);
     }
 
+    /* ─── HEALTH ─── */
     if (pathname === '/health') {
       const list = await fetchUpstreamFeed(env, false);
       return jsonResp({
         status: 'ok',
         runtime: 'trycloudflare-worker',
-        version: 'v20-real-ratios-pip-forever',
+        version: WORKER_VERSION,
         kv: !!getKv(env),
-        tables: list.length
+        tables: list.length,
+        features: {
+          forever_key: true,
+          real_ratios: true,
+          pip_history: true,
+          recommend_table: true,
+          telegram_fix_nl: true
+        }
       }, 200, request);
     }
 
+    /* ─── DEBUG: xem có bao nhiêu biến APP_HTML trong file ─── */
+    if (pathname === '/debug/version') {
+      return jsonResp({
+        version: WORKER_VERSION,
+        app_html_length: APP_HTML.length,
+        login_html_length: LOGIN_HTML.length,
+        admin_html_length: ADMIN_HTML.length,
+        has_forever_in_admin: ADMIN_HTML.indexOf('Vĩnh viễn') !== -1,
+        has_pip_in_app: APP_HTML.indexOf('pip-history') !== -1,
+        has_recommend_in_app: APP_HTML.indexOf('Khuyến nghị') !== -1,
+        has_real_ratio_in_app: APP_HTML.indexOf('Tỷ lệ thắng thật') !== -1
+      }, 200, request);
+    }
+
+    /* ─── ADMIN LOGIN ─── */
     if (request.method === 'POST' && pathname === '/api/admin/login') {
       if (!allowRate(request, 'adm_login', 15, 60)) return jsonResp({ success: false, error: 'Quá nhiều lần thử' }, 429, request);
       const body = await request.json().catch(() => ({}));
@@ -1324,10 +1400,10 @@ export default {
       }
       const expMs = Date.now() + 12 * 3600 * 1000;
       const adminToken = await createStatelessToken('ADM', { u: adminUser, exp: expMs }, secret);
-      memDb.adminSessions.set(adminToken, expMs);
       return jsonResp({ success: true, adminToken: adminToken, domain: normalizeHost(url.hostname) }, 200, request);
     }
 
+    /* ─── ADMIN LIST KEYS ─── */
     if (request.method === 'GET' && pathname === '/api/admin/keys') {
       if (!(await verifyAdmin(request, env))) return jsonResp({ success: false, error: 'Chưa đăng nhập admin' }, 401, request);
       const force = url.searchParams.get('force') === '1';
@@ -1362,6 +1438,7 @@ export default {
       return jsonResp({ success: true, kvBound: !!getKv(env), keys: keys }, 200, request);
     }
 
+    /* ─── ADMIN CREATE KEY ─── */
     if (request.method === 'POST' && pathname === '/api/admin/keys') {
       if (!(await verifyAdmin(request, env))) return jsonResp({ success: false, error: 'Chưa đăng nhập admin' }, 401, request);
       const body = await request.json().catch(() => ({}));
@@ -1408,6 +1485,7 @@ export default {
       return jsonResp({ success: true, kvPersisted: kvPersisted, key: rec }, 200, request);
     }
 
+    /* ─── ADMIN REVOKE / UNREVOKE / RESET / EXTEND ─── */
     if (request.method === 'POST' && pathname === '/api/admin/keys/revoke') {
       if (!(await verifyAdmin(request, env))) return jsonResp({ success: false, error: 'Chưa đăng nhập admin' }, 401, request);
       const body = await request.json().catch(() => ({}));
@@ -1474,6 +1552,7 @@ export default {
       return jsonResp({ success: true, message: 'Đã xóa lịch sử đối soát' }, 200, request);
     }
 
+    /* ─── KEY AUTH ─── */
     if (request.method === 'POST' && (pathname === '/api/token' || pathname === '/auth' || pathname === '/g/auth' || pathname === '/g/token')) {
       if (!allowRate(request, 'token', 45, 60)) return jsonResp({ success: false, error: 'Quá nhiều yêu cầu xác thực' }, 429, request);
       const body = await request.json().catch(() => ({}));
@@ -1520,10 +1599,7 @@ export default {
       }, 200, request);
     }
 
-    if (request.method === 'GET' && (pathname === '/auth' || pathname === '/g/auth' || pathname === '/g/token')) {
-      return jsonResp({ success: false, error: 'Use POST /g/auth with key' }, 405, request);
-    }
-
+    /* ─── FEED / METRICS ─── */
     if (pathname === '/feed' || pathname === '/g/feed') {
       const auth = await verifyClientToken(request, env);
       if (!auth) return jsonResp({ success: false, error: 'Unauthorized' }, 401, request);
@@ -1564,6 +1640,7 @@ export default {
       }, auth.token, secret), 200, request);
     }
 
+    /* ─── API ─── */
     if (pathname.startsWith('/api/')) {
       const auth = await verifyClientToken(request, env);
       if (!auth) return jsonResp({ success: false, error: 'Unauthorized' }, 401, request);
@@ -1657,6 +1734,6 @@ export default {
       }
     }
 
-    return jsonResp({ success: false, error: 'Not Found' }, 404, request);
+    return jsonResp({ success: false, error: 'Not Found', version: WORKER_VERSION }, 404, request);
   }
 };
