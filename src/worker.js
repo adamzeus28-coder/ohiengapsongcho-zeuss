@@ -1,7 +1,8 @@
 /**
- * ZEUSS BACCARAT SEXY - Worker v24
- * + Notify Telegram khi admin đăng nhập (IP, UA, vị trí, thời gian)
- * + Giữ nguyên toàn bộ v23 security + features
+ * ZEUSS BACCARAT SEXY - Worker v25
+ * + Xoá tất cả key đang hoạt động khỏi server (KV)
+ * + Bảo mật trang /taokey (chỉ chấp nhận admin đã đăng nhập + IP lock)
+ * + Giữ nguyên toàn bộ v24
  */
 
 const FEED_URL = 'https://bcrsexy.onrender.com/api/baccarat';
@@ -9,8 +10,8 @@ const TELEGRAM_BOT_TOKEN_DEFAULT = '9096274918:AAGzGZV9Hwpwtkz-HNuPW0PdxRoTgB02K
 const TELEGRAM_ADMIN_ID_DEFAULT  = '6593165942';
 const SUPPORT_URL = 'https://t.me/cskhzeuss9';
 
-const WORKER_VERSION = 'v24-admin-log-noti';
-const BUILD_TIME = '2026-12-20T22:00:00Z';
+const WORKER_VERSION = 'v25-delete-all-keys';
+const BUILD_TIME = '2026-12-21T00:00:00Z';
 
 const TTL_TOKEN_CACHE_MS = 5 * 60 * 1000;
 const TTL_KEY_CACHE_MS   = 30 * 60 * 1000;
@@ -55,6 +56,11 @@ function kvPutJson(env, k, val, ttlSec) {
   if (!kv) return Promise.resolve();
   const opts = ttlSec && ttlSec > 0 ? { expirationTtl: Math.max(60, Math.floor(ttlSec)) } : undefined;
   return kv.put(k, JSON.stringify(val), opts).catch(() => {});
+}
+async function kvDelete(env, k) {
+  const kv = getKv(env);
+  if (!kv) return Promise.resolve();
+  return kv.delete(k).catch(() => {});
 }
 async function kvListAllKeys(env, force = false) {
   const now = Date.now();
@@ -500,9 +506,6 @@ async function notifyTelegramKeyActivation(env, request, keyRec, keyCode, isNewD
   }).catch(() => {});
 }
 
-/* ═══════════════════════════════════════════════════════════════
-   NOTIFY ADMIN LOGIN (NEW)
-   ═══════════════════════════════════════════════════════════════ */
 async function notifyTelegramAdminLogin(env, request, adminUser, success, clientIp, ua, extra = {}) {
   const botToken = String((env && (env.TELEGRAM_BOT_TOKEN || env.BOT_TOKEN)) || TELEGRAM_BOT_TOKEN_DEFAULT).trim();
   const adminId  = String((env && (env.TELEGRAM_ADMIN_ID || env.ADMIN_ID || env.TELEGRAM_CHAT_ID)) || TELEGRAM_ADMIN_ID_DEFAULT).trim();
@@ -512,8 +515,6 @@ async function notifyTelegramAdminLogin(env, request, adminUser, success, client
   const reqUrl = new URL(request.url);
   const host = normalizeHost(extra.host || reqUrl.hostname);
   const webUrl = host ? ('https://' + host) : reqUrl.origin;
-
-  // Thông tin thiết bị từ UA
   const uaLower = String(ua || '').toLowerCase();
   let device = 'Không xác định';
   if (/iphone/.test(uaLower)) device = 'iPhone';
@@ -531,11 +532,10 @@ async function notifyTelegramAdminLogin(env, request, adminUser, success, client
   else if (/safari\//.test(uaLower) && !/chrome\//.test(uaLower)) browser = 'Safari';
   else if (/opr\//.test(uaLower) || /opera/.test(uaLower)) browser = 'Opera';
 
-  const location = extra.location || 'Không xác định';
   const colo = request.headers.get('CF-IPCountry') || '??';
   const city = request.headers.get('CF-IPCity') || '';
   const region = request.headers.get('CF-Region') || '';
-  const locText = [city, region, colo].filter(Boolean).join(', ') || location;
+  const locText = [city, region, colo].filter(Boolean).join(', ') || 'Không xác định';
 
   const NL = String.fromCharCode(10);
   const lines = [];
@@ -573,6 +573,50 @@ async function notifyTelegramAdminLogin(env, request, adminUser, success, client
   }).catch(() => {});
 }
 
+/* ═══════════════════════════════════════════════════════════════
+   NOTIFY DELETE ALL KEYS (NEW)
+   ═══════════════════════════════════════════════════════════════ */
+async function notifyTelegramDeleteAllKeys(env, request, adminUser, deletedCount, keptCount, keepMode) {
+  const botToken = String((env && (env.TELEGRAM_BOT_TOKEN || env.BOT_TOKEN)) || TELEGRAM_BOT_TOKEN_DEFAULT).trim();
+  const adminId  = String((env && (env.TELEGRAM_ADMIN_ID || env.ADMIN_ID || env.TELEGRAM_CHAT_ID)) || TELEGRAM_ADMIN_ID_DEFAULT).trim();
+  if (!botToken || !adminId) return;
+
+  const nowVn = new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour12: false });
+  const clientIp = request.headers.get('CF-Connecting-IP') || request.headers.get('X-Forwarded-For') || '0.0.0.0';
+  const ua = request.headers.get('User-Agent') || 'Unknown';
+  const reqUrl = new URL(request.url);
+  const host = normalizeHost(reqUrl.hostname);
+  const webUrl = host ? ('https://' + host) : reqUrl.origin;
+
+  const NL = String.fromCharCode(10);
+  const lines = [
+    '🗑️ <b>XOÁ TẤT CẢ KEY THÀNH CÔNG</b> 🗑️',
+    '━━━━━━━━━━━━━━━━━━━━',
+    '👤 Admin: <b>' + String(adminUser || '').slice(0, 20) + '</b>',
+    '🌐 Web: <code>' + webUrl + '</code>',
+    '📡 IP admin: <code>' + clientIp + '</code>',
+    '🔥 Đã xoá: <b>' + deletedCount + ' key</b>',
+    '🛡️ Giữ lại: <b>' + (keptCount || 0) + ' key</b>',
+    '⚙️ Chế độ: <b>' + (keepMode === 'keep_forever' ? 'Giữ key vĩnh viễn' : 'Xoá toàn bộ') + '</b>',
+    '🕒 Thời gian: ' + nowVn,
+    '⚠️ Trạng thái: <b>PURGED</b>'
+  ];
+  const text = lines.join(NL);
+  const replyMarkup = { inline_keyboard: [[{ text: '🟢 Mở Web', url: webUrl }, { text: '🔵 Hỗ trợ', url: SUPPORT_URL }]] };
+
+  await fetch('https://api.telegram.org/bot' + botToken + '/sendMessage', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      chat_id: adminId,
+      text,
+      parse_mode: 'HTML',
+      disable_web_page_preview: true,
+      reply_markup: replyMarkup
+    })
+  }).catch(() => {});
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -591,7 +635,8 @@ export default {
         features: {
           forever_key: true, real_ratios: true, pip_history: true, recommend_table: true,
           admin_ip_lock: true, admin_rate_limit: true, key_strict_format: true,
-          real_eval: true, admin_login_notify: true
+          real_eval: true, admin_login_notify: true, delete_all_keys: true,
+          taokey_hide: true
         }
       }, 200, request);
     }
@@ -600,7 +645,7 @@ export default {
       return jsonResp({
         status: 'ok', runtime: 'trycloudflare-worker', version: WORKER_VERSION,
         kv: !!getKv(env), tables: list.length,
-        endpoints: { g_feed: true, g_metrics: true, g_ledger: true, g_auth: true, admin_login_notify: true }
+        endpoints: { g_feed: true, g_metrics: true, g_ledger: true, g_auth: true, admin_login_notify: true, delete_all_keys: true }
       }, 200, request);
     }
 
@@ -665,7 +710,7 @@ export default {
       }, auth.token, secret), 200, request);
     }
 
-    // ===== ADMIN LOGIN (with Telegram notify) =====
+    // ===== ADMIN LOGIN =====
     if (request.method === 'POST' && pathname === '/api/admin/login') {
       if (!allowRate(request, 'adm_login', 10, 60)) return jsonResp({ success: false, error: 'Quá nhiều lần thử' }, 429, request);
       const body = await request.json().catch(() => ({}));
@@ -675,18 +720,14 @@ export default {
       const ua = request.headers.get('User-Agent') || 'Unknown';
 
       if (inputUser !== adminUser || inputPass !== adminPass) {
-        // ⚠️ Gửi thông báo login thất bại (có thể brute force)
         const notifyFail = notifyTelegramAdminLogin(env, request, inputUser, false, clientIp, ua, { host: url.hostname }).catch(() => {});
         if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(notifyFail);
         return jsonResp({ success: false, error: 'Sai tài khoản hoặc mật khẩu admin' }, 401, request);
       }
       const expMs = Date.now() + 6 * 3600 * 1000;
       const adminToken = await createStatelessToken('ADM', { u: adminUser, exp: expMs, ip: clientIp }, secret);
-
-      // ✅ Gửi thông báo login thành công
       const notifyOk = notifyTelegramAdminLogin(env, request, adminUser, true, clientIp, ua, { host: url.hostname }).catch(() => {});
       if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(notifyOk);
-
       return jsonResp({ success: true, adminToken, domain: normalizeHost(url.hostname) }, 200, request);
     }
 
@@ -780,6 +821,78 @@ export default {
         }
       }
       return jsonResp({ success: true, kvPersisted, key: rec }, 200, request);
+    }
+
+    // ===== ADMIN DELETE ALL KEYS =====
+    if (request.method === 'POST' && pathname === '/api/admin/keys/purge') {
+      if (!allowRate(request, 'adm_purge', 2, 300)) return jsonResp({ success: false, error: 'Quá nhiều yêu cầu purge, thử lại sau 5 phút' }, 429, request);
+      if (!(await verifyAdmin(request, env))) return jsonResp({ success: false, error: 'Chưa đăng nhập admin' }, 401, request);
+      const body = await request.json().catch(() => ({}));
+      const confirmWord = String(body.confirm || '').trim().toUpperCase();
+      const keepForever = body.keepForever === true;
+      if (confirmWord !== 'PURGE-ALL') {
+        return jsonResp({ success: false, error: 'Cần xác nhận bằng chữ "PURGE-ALL"' }, 400, request);
+      }
+      const kv = getKv(env);
+      let deletedKv = 0, failedKv = 0, keptKv = 0;
+      const kvNames = [];
+      if (kv) {
+        let cursor = undefined;
+        do {
+          const page = await kv.list({ prefix: 'key:', cursor });
+          for (const item of (page.keys || [])) kvNames.push(item.name);
+          cursor = page.list_complete ? undefined : page.cursor;
+        } while (cursor);
+      }
+      for (const name of kvNames) {
+        const code = name.slice(4);
+        const rec = await getKeyRecord(env, code, false);
+        if (keepForever && rec && rec.forever) {
+          keptKv++;
+          continue;
+        }
+        try {
+          if (kv) await kv.delete(name);
+          deletedKv++;
+        } catch (_) {
+          failedKv++;
+        }
+      }
+      let deletedRam = 0, keptRam = 0;
+      for (const [code, entry] of Array.from(memDb.keys.entries())) {
+        const rec = entry && entry.rec;
+        if (keepForever && rec && rec.forever) {
+          keptRam++;
+          continue;
+        }
+        memDb.keys.delete(code);
+        deletedRam++;
+      }
+      memDb.keysListCache.t = 0;
+      memDb.keysListCache.names = null;
+      memDb.tokens.clear();
+      memDb.realStore.clear();
+      memDb.allDataCache.t = 0;
+
+      const clientIp = request.headers.get('CF-Connecting-IP') || '0.0.0.0';
+      const notify = notifyTelegramDeleteAllKeys(
+        env, request, adminUser, deletedKv + deletedRam, keptKv + keptRam,
+        keepForever ? 'keep_forever' : 'delete_all'
+      ).catch(() => {});
+      if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(notify);
+
+      return jsonResp({
+        success: true,
+        deletedFromKv: deletedKv,
+        failedKv,
+        deletedFromRam: deletedRam,
+        keptKv,
+        keptRam,
+        totalKvFound: kvNames.length,
+        keepForever,
+        adminIp: clientIp,
+        message: 'Đã xoá key thành công' + (keepForever ? ' (giữ key vĩnh viễn)' : '')
+      }, 200, request);
     }
 
     if (request.method === 'POST' && pathname === '/api/admin/keys/revoke') {
