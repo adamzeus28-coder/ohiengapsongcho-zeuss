@@ -1,12 +1,15 @@
 const FEED_URL = 'https://bcrsexy.onrender.com/api/baccarat';
 
+const TELEGRAM_BOT_TOKEN_DEFAULT = '9096274918:AAGzGZV9Hwpwtkz-HNuPW0PdxRoTgB02KeY';
+const TELEGRAM_ADMIN_ID_DEFAULT  = '6593165942';
+
 const FALLBACK_TABLES = [];
-const LOGIN_HTML = '<!doctype html>\n<html lang="vi">\n<head>\n  <meta charset="utf-8">\n  <meta name="viewport" content="width=device-width,initial-scale=1">\n  <title>Xác Thực Key</title>\n  <style>\n    *{box-sizing:border-box}\n    body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f7f5f0;font-family:system-ui,-apple-system,sans-serif;padding:16px}\n    .card{width:100%;max-width:380px;background:#fff;border:3px solid #111;box-shadow:6px 6px 0 #111;padding:24px}\n    h1{margin:0 0 12px;font-size:20px;letter-spacing:.5px}\n    p{margin:0 0 16px;font-size:13px;color:#444}\n    input{width:100%;padding:12px;border:2px solid #111;font-size:15px;font-weight:700;text-transform:uppercase;outline:none;margin-bottom:12px}\n    button{width:100%;padding:12px;border:2px solid #111;background:#ff3b6b;color:#fff;font-weight:800;font-size:15px;cursor:pointer;box-shadow:3px 3px 0 #111}\n    button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #111}\n    .msg{margin-top:12px;font-size:13px;font-weight:600;min-height:18px;color:#d00}\n  </style>\n</head>\n<body>\n  <div class="card" id="gate">\n    <h1>BACCARAT SEXY</h1>\n    <p>Nhập key bản quyền để mở giao diện dự đoán.</p>\n    <input id="keyInput" type="text" placeholder="ZEUSS-XXXX" autocomplete="off">\n    <button id="btnActivate">KÍCH HOẠT KEY</button>\n    <div class="msg" id="msg"></div>\n  </div>\n  <script>\n    const keyInput = document.getElementById(\'keyInput\');\n    const btn = document.getElementById(\'btnActivate\');\n    const msg = document.getElementById(\'msg\');\n\n    function getDeviceId() {\n      let id = localStorage.getItem(\'z_did\');\n      if (!id) { id = \'D_\' + Math.random().toString(36).slice(2, 12); localStorage.setItem(\'z_did\', id); }\n      return id;\n    }\n\n    async function loadProtectedApp(token, aesKey) {\n      const res = await fetch(\'/app-core\', {\n        headers: { \'Authorization\': \'Bearer \' + token }\n      });\n      if (!res.ok) throw new Error(\'Không tải được giao diện bảo mật\');\n      const html = await res.text();\n      try{sessionStorage.setItem(\'z_tok\',token);sessionStorage.setItem(\'z_aes\',aesKey);}catch(_){}\n      const injected=html.replace(\'<script>\',\'<script>window.__Z_TOK=\'+JSON.stringify(token)+\';window.__Z_AES=\'+JSON.stringify(aesKey)+\';\');\n      document.open();\n      document.write(injected);\n      document.close();\n    }\n\n    async function activate() {\n      const key = (keyInput.value || \'\').trim().toUpperCase();\n      if (!key) { msg.textContent = \'Vui lòng nhập key\'; return; }\n      msg.style.color = \'#111\';\n      msg.textContent = \'Đang xác thực key...\';\n      try {\n        let res = await fetch(\'/g/auth\', {\n          method: \'POST\',\n          headers: { \'Content-Type\': \'application/json\', \'X-Client-Host\': location.hostname },\n          body: JSON.stringify({ key, deviceId: getDeviceId(), domain: location.hostname })\n        });\n        if (res.status === 404) {\n          res = await fetch(\'/api/token\', {\n            method: \'POST\',\n            headers: { \'Content-Type\': \'application/json\', \'X-Client-Host\': location.hostname },\n            body: JSON.stringify({ key, deviceId: getDeviceId(), domain: location.hostname })\n          });\n        }\n        const rawText = await res.text();\n        let data = {};\n        try { data = rawText ? JSON.parse(rawText) : {}; } catch (_) { data = { error: rawText || \'Phản hồi không hợp lệ\' }; }\n        if (!res.ok || !data.success) {\n          msg.style.color = \'#d00\';\n          msg.textContent = data.error || \'Key không hợp lệ\';\n          return;\n        }\n        await loadProtectedApp(data.token, data.aesKey);\n      } catch (e) {\n        msg.style.color = \'#d00\';\n        msg.textContent = e.message || \'Lỗi kết nối\';\n      }\n    }\n\n    btn.addEventListener(\'click\', activate);\n    keyInput.addEventListener(\'keydown\', (e) => { if (e.key === \'Enter\') activate(); });\n\n    try{sessionStorage.removeItem(\'z_tok\');sessionStorage.removeItem(\'z_aes\');}catch(_){}\n  </script>\n</body>\n</html>';
-const APP_HTML = '<!doctype html>\n<html lang="vi">\n<head>\n  <meta charset="utf-8">\n  <meta name="viewport" content="width=device-width,initial-scale=1">\n  <title>BACCARAT SEXY - LIVE</title>\n  <style>\n    *{box-sizing:border-box}\n    body{margin:0;background:#f7f5f0;font-family:system-ui,-apple-system,sans-serif;padding:12px;color:#111}\n    .hdr{background:#fff;border:3px solid #111;box-shadow:5px 5px 0 #111;padding:14px;margin-bottom:14px}\n    .hdr h1{margin:0 0 10px;font-size:20px}\n    .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}\n    button,.pill{border:2px solid #111;background:#fff;padding:8px 12px;font-weight:800;font-size:13px;cursor:pointer;box-shadow:3px 3px 0 #111}\n    .pill.live{background:#dcfce7}\n    .pill.acc{background:#fef3c7}\n    .btn-logout{background:#ffe4e6}\n    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}\n    .card{background:#fff;border:3px solid #111;box-shadow:4px 4px 0 #111;padding:12px}\n    .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}\n    .tb{font-weight:900;font-size:16px}\n    .pred{display:inline-block;padding:4px 10px;border:2px solid #111;font-weight:900;font-size:13px;color:#fff}\n    .pred.B{background:#e11d48}\n    .pred.P{background:#2563eb}\n    .meta{font-size:12px;color:#333;font-weight:700;display:flex;justify-content:space-between;margin-top:6px}\n    .acc-row{margin-top:8px;padding:6px 8px;background:#f1f5f9;border:2px solid #111;font-size:12px;font-weight:800;display:flex;justify-content:space-between}\n    .lot{margin-top:6px;display:inline-block;background:#fde047;border:2px solid #111;padding:2px 6px;font-size:11px;font-weight:800}\n  </style>\n</head>\n<body>\n  <div class="hdr">\n    <h1>BACCARAT SEXY</h1>\n    <div class="bar">\n      <span class="pill live" id="statusPill">Đang tải...</span>\n      <span class="pill acc" id="accPill">Tỷ lệ thật: --% (--/--)</span>\n      <button id="btnRefresh">↻ LÀM MỚI</button>\n      <button class="btn-logout" id="btnLogout">THOÁT KEY</button>\n    </div>\n  </div>\n  <div class="grid" id="grid"></div>\n  <script>\n    const tok = window.__Z_TOK || (function(){try{return sessionStorage.getItem(\'z_tok\')||\'\';}catch(_){return \'\';}})();\n    const aesB64 = window.__Z_AES || (function(){try{return sessionStorage.getItem(\'z_aes\')||\'\';}catch(_){return \'\';}})();\n    const statusPill = document.getElementById(\'statusPill\');\n    const accPill = document.getElementById(\'accPill\');\n    const grid = document.getElementById(\'grid\');\n\n    function b64ToBytes(b64){\n      if(!b64 || typeof b64 !== \'string\') return new Uint8Array(0);\n      let s = b64.replace(/-/g, \'+\').replace(/_/g, \'/\').replace(/\\s+/g, \'\');\n      while(s.length % 4) s += \'=\';\n      const bin = atob(s);\n      const out = new Uint8Array(bin.length);\n      for(let i=0;i<bin.length;i++) out[i] = bin.charCodeAt(i);\n      return out;\n    }\n\n    async function decPayload(obj){\n      if(!obj || !obj.enc) return obj;\n      if(!aesB64) return { success: false, error: \'Thiếu AES key\' };\n      const keyBytes = b64ToBytes(aesB64);\n      const iv = b64ToBytes(obj.iv);\n      const tag = b64ToBytes(obj.tag);\n      const cipher = b64ToBytes(obj.cipher);\n      const combined = new Uint8Array(cipher.length + tag.length);\n      combined.set(cipher, 0);\n      combined.set(tag, cipher.length);\n      const ck = await crypto.subtle.importKey(\'raw\', keyBytes, {name:\'AES-GCM\'}, false, [\'decrypt\']);\n      const plain = await crypto.subtle.decrypt({name:\'AES-GCM\', iv}, ck, combined);\n      return JSON.parse(new TextDecoder().decode(plain));\n    }\n\n    async function fetchEnc(path){\n      const r = await fetch(path, { headers: { \'Authorization\': \'Bearer \' + tok } });\n      if(r.status === 401){ logout(); throw new Error(\'Hết phiên\'); }\n      const j = await r.json();\n      return decPayload(j);\n    }\n\n    function logout(){\n      window.__Z_TOK=\'\';window.__Z_AES=\'\';\n      try{sessionStorage.removeItem(\'z_tok\');sessionStorage.removeItem(\'z_aes\');}catch(_){}\n      location.href = \'/\';\n    }\n\n    async function tick(force){\n      try {\n        const q = force ? \'?force=1&_t=\' + Date.now() : \'?_t=\' + Date.now();\n        const [feed, sum] = await Promise.all([\n          fetchEnc(\'/api/dudoan\' + q),\n          fetchEnc(\'/api/summary\' + q)\n        ]);\n        const list = (feed && feed.data) || [];\n        statusPill.textContent = list.length + \' bàn hoạt động\';\n        const acc = sum && typeof sum.avgAcc === \'number\' ? sum.avgAcc : 0;\n        const ok = sum && sum.totalCorrect || 0;\n        const ev = sum && sum.totalEval || 0;\n        accPill.textContent = \'Tỷ lệ thật: \' + acc + \'% (\' + ok + \'/\' + ev + \')\';\n\n        grid.innerHTML = list.map(t => {\n          const isB = t.du_doan === \'BANKER\';\n          const tbAcc = typeof t.accuracy === \'number\' ? t.accuracy : 0;\n          const tbOk = t.correct || 0;\n          const tbEv = t.evaluated || 0;\n          return \'<div class="card">\'\n            + \'<div class="top"><span class="tb">Bàn \' + t.table + \'</span>\'\n            + \'<span class="pred \' + (isB ? \'B\' : \'P\') + \'">\' + t.du_doan + \'</span></div>\'\n            + \'<div class="meta"><span>Tin cậy: \' + t.confidence + \'%</span><span>Ván: \' + (t.round || \'-\') + \'</span></div>\'\n            + \'<div class="acc-row"><span>Tỷ lệ thật:</span><span>\' + tbAcc + \'% (\' + tbOk + \'/\' + tbEv + \')</span></div>\'\n            + (t.lot_hoa ? \'<span class="lot">Cầu mạnh / Lót Hoà</span>\' : \'\')\n            + \'</div>\';\n        }).join(\'\');\n      } catch (e) {\n        statusPill.textContent = (e && e.message) ? e.message : \'Lỗi tải dữ liệu\';\n      }\n    }\n\n    document.getElementById(\'btnRefresh\').onclick = () => tick(true);\n    document.getElementById(\'btnLogout\').onclick = logout;\n    tick(true);\n    setInterval(() => tick(false), 4500);\n  </script>\n</body>\n</html>';
+const LOGIN_HTML = '<!doctype html>\n<html lang="vi">\n<head>\n  <meta charset="utf-8">\n  <meta name="viewport" content="width=device-width,initial-scale=1">\n  <title>Xác Thực Key</title>\n  <style>\n    *{box-sizing:border-box}\n    body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f7f5f0;font-family:system-ui,-apple-system,sans-serif;padding:16px}\n    .card{width:100%;max-width:380px;background:#fff;border:3px solid #111;box-shadow:6px 6px 0 #111;padding:24px}\n    h1{margin:0 0 12px;font-size:20px;letter-spacing:.5px}\n    p{margin:0 0 16px;font-size:13px;color:#444}\n    input{width:100%;padding:12px;border:2px solid #111;font-size:15px;font-weight:700;text-transform:uppercase;outline:none;margin-bottom:12px}\n    button{width:100%;padding:12px;border:2px solid #111;background:#ff3b6b;color:#fff;font-weight:800;font-size:15px;cursor:pointer;box-shadow:3px 3px 0 #111}\n    button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #111}\n    .msg{margin-top:12px;font-size:13px;font-weight:600;min-height:18px;color:#d00}\n  </style>\n</head>\n<body>\n  <div class="card" id="gate">\n    <h1>BACCARAT SEXY</h1>\n    <p>Nhập key bản quyền để mở giao diện dự đoán.</p>\n    <input id="keyInput" type="text" placeholder="ZEUSS-XXXX" autocomplete="off">\n    <button id="btnActivate">KÍCH HOẠT KEY</button>\n    <div class="msg" id="msg"></div>\n  </div>\n  <script>\n    const keyInput = document.getElementById(\'keyInput\');\n    const btn = document.getElementById(\'btnActivate\');\n    const msg = document.getElementById(\'msg\');\n\n    function getDeviceId() {\n      let id = localStorage.getItem(\'z_did\');\n      if (!id) { id = \'D_\' + Math.random().toString(36).slice(2, 12); localStorage.setItem(\'z_did\', id); }\n      return id;\n    }\n\n    async function loadProtectedApp(token, aesKey) {\n      const res = await fetch(\'/app-core\', {\n        headers: { \'Authorization\': \'Bearer \' + token }\n      });\n      if (!res.ok) throw new Error(\'Không tải được giao diện bảo mật\');\n      const html = await res.text();\n      try{sessionStorage.setItem(\'z_tok\',token);sessionStorage.setItem(\'z_aes\',aesKey);}catch(_){}\n      const injected=html.replace(\'<script>\',\'<script>window.__Z_TOK=\'+JSON.stringify(token)+\';window.__Z_AES=\'+JSON.stringify(aesKey)+\';\');\n      document.open();\n      document.write(injected);\n      document.close();\n    }\n\n    async function activate() {\n      const key = (keyInput.value || \'\').trim().toUpperCase();\n      if (!key) { msg.textContent = \'Vui lòng nhập key\'; return }\n      msg.style.color = \'#111\';\n      msg.textContent = \'Đang xác thực key...\';\n      try {\n        let res = await fetch(\'/g/auth\', {\n          method: \'POST\',\n          headers: { \'Content-Type\': \'application/json\', \'X-Client-Host\': location.hostname },\n          body: JSON.stringify({ key, deviceId: getDeviceId(), domain: location.hostname })\n        });\n        if (res.status === 404) {\n          res = await fetch(\'/api/token\', {\n            method: \'POST\',\n            headers: { \'Content-Type\': \'application/json\', \'X-Client-Host\': location.hostname },\n            body: JSON.stringify({ key, deviceId: getDeviceId(), domain: location.hostname })\n          });\n        }\n        const rawText = await res.text();\n        let data = {};\n        try { data = rawText ? JSON.parse(rawText) : {}; } catch (_) { data = { error: rawText || \'Phản hồi không hợp lệ\' }; }\n        if (!res.ok || !data.success) {\n          msg.style.color = \'#d00\';\n          msg.textContent = data.error || \'Key không hợp lệ\';\n          return;\n        }\n        await loadProtectedApp(data.token, data.aesKey);\n      } catch (e) {\n        msg.style.color = \'#d00\';\n        msg.textContent = e.message || \'Lỗi kết nối\';\n      }\n    }\n\n    btn.addEventListener(\'click\', activate);\n    keyInput.addEventListener(\'keydown\', (e) => { if (e.key === \'Enter\') activate(); });\n\n    try{sessionStorage.removeItem(\'z_tok\');sessionStorage.removeItem(\'z_aes\');}catch(_){}\n  </script>\n</body>\n</html>';
+
+const APP_HTML = '<!doctype html>\n<html lang="vi">\n<head>\n  <meta charset="utf-8">\n  <meta name="viewport" content="width=device-width,initial-scale=1">\n  <title>BACCARAT SEXY - LIVE</title>\n  <style>\n    *{box-sizing:border-box}\n    body{margin:0;background:#f7f5f0;font-family:system-ui,-apple-system,sans-serif;padding:12px;color:#111}\n    .hdr{background:#fff;border:3px solid #111;box-shadow:5px 5px 0 #111;padding:14px;margin-bottom:14px}\n    .hdr h1{margin:0 0 10px;font-size:20px}\n    .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}\n    button,.pill{border:2px solid #111;background:#fff;padding:8px 12px;font-weight:800;font-size:13px;cursor:pointer;box-shadow:3px 3px 0 #111}\n    .pill.live{background:#dcfce7}\n    .pill.acc{background:#fef3c7}\n    .btn-logout{background:#ffe4e6}\n    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(275px,1fr));gap:12px}\n    .card{background:#fff;border:3px solid #111;box-shadow:4px 4px 0 #111;padding:12px}\n    .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}\n    .tb{font-weight:900;font-size:16px}\n    .pred{display:inline-block;padding:4px 10px;border:2px solid #111;font-weight:900;font-size:13px;color:#fff}\n    .pred.B{background:#e11d48}\n    .pred.P{background:#2563eb}\n    .meta{font-size:12px;color:#333;font-weight:700;display:flex;justify-content:space-between;margin-top:6px}\n    .acc-row{margin-top:8px;padding:6px 8px;background:#f1f5f9;border:2px solid #111;font-size:12px;font-weight:800;display:flex;justify-content:space-between}\n    .lot{margin-top:6px;display:inline-block;background:#fde047;border:2px solid #111;padding:2px 6px;font-size:11px;font-weight:800}\n    .hist-box{margin-top:8px;border-top:2px dashed #111;padding-top:6px;font-size:11px;max-height:140px;overflow:auto}\n    .hist-item{display:flex;justify-content:space-between;padding:2px 0;font-weight:700}\n    .ok{color:#15803d}.bad{color:#dc2626}.tie{color:#475569}\n    .btn-hist{margin-top:8px;width:100%;padding:6px;font-size:12px;background:#e0f2fe}\n  </style>\n</head>\n<body>\n  <div class="hdr">\n    <h1>BACCARAT SEXY • V17 PRO</h1>\n    <div class="bar">\n      <span class="pill live" id="statusPill">Đang tải...</span>\n      <span class="pill acc" id="accPill">Tỷ lệ thật: --% (--/--)</span>\n      <button id="btnRefresh">↻ LÀM MỚI</button>\n      <button class="btn-logout" id="btnLogout">THOÁT KEY</button>\n    </div>\n  </div>\n  <div class="grid" id="grid"></div>\n  <script>\n    const tok = window.__Z_TOK || (function(){try{return sessionStorage.getItem(\'z_tok\')||\'\';}catch(_){return \'\';}})();\n    const aesB64 = window.__Z_AES || (function(){try{return sessionStorage.getItem(\'z_aes\')||\'\';}catch(_){return \'\';}})();\n    const statusPill = document.getElementById(\'statusPill\');\n    const accPill = document.getElementById(\'accPill\');\n    const grid = document.getElementById(\'grid\');\n    const openHist = new Set();\n    const histCache = new Map();\n\n    function b64ToBytes(b64){\n      if(!b64 || typeof b64 !== \'string\') return new Uint8Array(0);\n      let s = b64.replace(/-/g, \'+\').replace(/_/g, \'/\').replace(/\\s+/g, \'\');\n      while(s.length % 4) s += \'=\';\n      const bin = atob(s);\n      const out = new Uint8Array(bin.length);\n      for(let i=0;i<bin.length;i++) out[i] = bin.charCodeAt(i);\n      return out;\n    }\n\n    async function decPayload(obj){\n      if(!obj || !obj.enc) return obj;\n      if(!aesB64) return { success: false, error: \'Thiếu AES key\' };\n      const keyBytes = b64ToBytes(aesB64);\n      const iv = b64ToBytes(obj.iv);\n      const tag = b64ToBytes(obj.tag);\n      const cipher = b64ToBytes(obj.cipher);\n      const combined = new Uint8Array(cipher.length + tag.length);\n      combined.set(cipher, 0);\n      combined.set(tag, cipher.length);\n      const ck = await crypto.subtle.importKey(\'raw\', keyBytes, {name:\'AES-GCM\'}, false, [\'decrypt\']);\n      const plain = await crypto.subtle.decrypt({name:\'AES-GCM\', iv}, ck, combined);\n      return JSON.parse(new TextDecoder().decode(plain));\n    }\n\n    async function fetchEnc(path){\n      const r = await fetch(path, { headers: { \'Authorization\': \'Bearer \' + tok } });\n      if(r.status === 401){ logout(); throw new Error(\'Hết phiên\'); }\n      const j = await r.json();\n      return decPayload(j);\n    }\n\n    function logout(){\n      window.__Z_TOK=\'\';window.__Z_AES=\'\';\n      try{sessionStorage.removeItem(\'z_tok\');sessionStorage.removeItem(\'z_aes\');}catch(_){}\n      location.href = \'/\';\n    }\n\n    function renderHistHtml(table){\n      const h = histCache.get(table);\n      if(!h || !Array.isArray(h.hands) || !h.hands.length) return \'<div class="hist-box">Chưa có lịch sử đối soát thật.</div>\';\n      const rows = h.hands.slice(0, 30).map(item => {\n        const st = item.dung === true ? \'<span class="ok">✅ ĐÚNG</span>\' : (item.dung === false ? \'<span class="bad">❌ SAI</span>\' : \'<span class="tie">➖ HOÀ</span>\');\n        return \'<div class="hist-item"><span>#\' + item.van + \' \' + item.du_doan_code + \'→\' + item.ket_qua_code + \'</span>\' + st + \'</div>\';\n      }).join(\'\');\n      return \'<div class="hist-box"><div style="margin-bottom:4px;font-weight:900">Tổng đối soát: \' + h.hands.length + \' ván (Chuỗi thắng: \' + (h.max_win_streak||0) + \')</div>\' + rows + \'</div>\';\n    }\n\n    window.toggleHist = async function(table){\n      const key = String(table).toUpperCase();\n      if(openHist.has(key)) { openHist.delete(key); tick(false); return; }\n      openHist.add(key);\n      try {\n        const data = await fetchEnc(\'/api/history?table=\' + encodeURIComponent(key) + \'&_t=\' + Date.now());\n        if(data && data.success) histCache.set(key, data);\n      } catch(_){}\n      tick(false);\n    };\n\n    async function tick(force){\n      try {\n        const q = force ? \'?force=1&_t=\' + Date.now() : \'?_t=\' + Date.now();\n        const [feed, sum] = await Promise.all([\n          fetchEnc(\'/api/dudoan\' + q),\n          fetchEnc(\'/api/summary\' + q)\n        ]);\n        const list = (feed && feed.data) || [];\n        statusPill.textContent = list.length + \' bàn hoạt động\';\n        const acc = sum && typeof sum.avgAcc === \'number\' ? sum.avgAcc : 0;\n        const ok = sum && sum.totalCorrect || 0;\n        const ev = sum && sum.totalEval || 0;\n        accPill.textContent = \'Tỷ lệ thật: \' + acc + \'% (\' + ok + \'/\' + ev + \')\';\n\n        grid.innerHTML = list.map(t => {\n          const isB = t.du_doan === \'BANKER\';\n          const tbAcc = typeof t.accuracy === \'number\' ? t.accuracy : 0;\n          const tbOk = t.correct || 0;\n          const tbEv = t.evaluated || 0;\n          const isOpen = openHist.has(String(t.table).toUpperCase());\n          return \'<div class="card">\'\n            + \'<div class="top"><span class="tb">Bàn \' + t.table + \'</span>\'\n            + \'<span class="pred \' + (isB ? \'B\' : \'P\') + \'">\' + t.du_doan + \'</span></div>\'\n            + \'<div class="meta"><span>Tin cậy: \' + t.confidence + \'%</span><span>Ván: \' + (t.round || \'-\') + \'</span></div>\'\n            + \'<div class="acc-row"><span>Tỷ lệ thật:</span><span>\' + tbAcc + \'% (\' + tbOk + \'/\' + tbEv + \')</span></div>\'\n            + (t.lot_hoa ? \'<span class="lot">Cầu mạnh / Lót Hoà</span>\' : \'\')\n            + \'<button class="btn-hist" onclick="toggleHist(\\\'\' + t.table + \'\\\')">\' + (isOpen ? \'Ẩn lịch sử\' : \'Xem lịch sử (\' + (t.historyCount||0) + \')\') + \'</button>\'\n            + (isOpen ? renderHistHtml(String(t.table).toUpperCase()) : \'\')\n            + \'</div>\';\n        }).join(\'\');\n      } catch (e) {\n        statusPill.textContent = (e && e.message) ? e.message : \'Lỗi tải dữ liệu\';\n      }\n    }\n\n    document.getElementById(\'btnRefresh\').onclick = () => tick(true);\n    document.getElementById(\'btnLogout\').onclick = logout;\n    tick(true);\n    setInterval(() => tick(false), 4500);\n  </script>\n</body>\n</html>';
 
 const TTL_TOKEN_CACHE_MS = 5 * 60 * 1000;
 const TTL_KEY_CACHE_MS   = 30 * 60 * 1000;
-const TTL_ADMIN_CACHE_MS = 15 * 60 * 1000;
 const TTL_KEYS_LIST_MS   = 10 * 60 * 1000;
 const TTL_FEED_CACHE_MS  = 4000;
 const TTL_DATA_CACHE_MS  = 3500;
@@ -30,7 +33,7 @@ const memDb = {
   keys: new Map(),         // code -> { rec, fetchedAt }
   tokens: new Map(),       // tok  -> { rec, fetchedAt }
   adminSessions: new Map(),// tok  -> expMs
-  realStore: new Map(),    // table -> { shoeId, lastHandCount, lastRound, lastSig, pending, history (unlimited) }
+  realStore: new Map(),    // table -> { shoeId, lastHandCount, lastRound, lastSig, pending, history (unlimited in RAM) }
   feedCache: { t: 0, list: [] },
   allDataCache: { t: 0, list: null },
   keysListCache: { t: 0, names: null }
@@ -51,12 +54,6 @@ function kvPutJson(env, k, val, ttlSec) {
   if (!kv) return Promise.resolve();
   const opts = ttlSec && ttlSec > 0 ? { expirationTtl: Math.max(60, Math.floor(ttlSec)) } : undefined;
   return kv.put(k, JSON.stringify(val), opts).catch(() => {});
-}
-
-function kvDelete(env, k) {
-  const kv = getKv(env);
-  if (!kv) return Promise.resolve();
-  return kv.delete(k).catch(() => {});
 }
 
 async function kvListAllKeys(env, force = false) {
@@ -211,6 +208,7 @@ function ensureTableSeq(tableName, rawSides) {
   return { seq, isFallback: false };
 }
 
+// ================== NÂNG CẤP THUẬT TOÁN DỰ ĐOÁN (V17 PRO) ==================
 function isStrongPattern(sides, conf) {
   const s = sides.filter((c) => c !== 'T');
   if (s.length < 7) return false;
@@ -283,7 +281,37 @@ function sigDrift(s, win) {
   return { pick: b > p ? 'P' : 'B', w: Math.min(1.5, Math.abs(b - p) / seg.length * 2) };
 }
 
-function predictNextSignal(sides) {
+// Mới thêm: trọng số theo độ mới (exponential decay) + đánh giá hiệu năng lịch sử thật của bàn
+function sigDecayMomentum(s) {
+  if (s.length < 4) return null;
+  const seg = s.slice(-24);
+  let scoreB = 0, scoreP = 0, weightSum = 0;
+  for (let i = 0; i < seg.length; i++) {
+    const w = Math.pow(0.9, seg.length - 1 - i);
+    weightSum += w;
+    if (seg[i] === 'B') scoreB += w; else scoreP += w;
+  }
+  if (!weightSum) return null;
+  const diff = (scoreB - scoreP) / weightSum;
+  if (Math.abs(diff) < 0.08) return null;
+  return { pick: diff > 0 ? 'B' : 'P', w: Math.min(1.4, Math.abs(diff) * 2.2) };
+}
+
+function sigAlternating(s) {
+  if (s.length < 5) return null;
+  const seg = s.slice(-8);
+  let altHits = 0;
+  for (let i = 1; i < seg.length; i++) {
+    if (seg[i] !== seg[i - 1]) altHits++;
+  }
+  if (altHits >= seg.length - 2) {
+    const last = seg[seg.length - 1];
+    return { pick: last === 'B' ? 'P' : 'B', w: 1.35 };
+  }
+  return null;
+}
+
+function predictNextSignal(sides, histRec = null) {
   const s = sides.filter((c) => c !== 'T');
   const cands = [];
   const push = (x) => { if (x && x.w > 0) cands.push(x); };
@@ -291,12 +319,27 @@ function predictNextSignal(sides) {
   [2, 3, 4, 5, 6].forEach((m) => push(sigPattern(s, m)));
   [1, 2, 3].forEach((o) => push(sigMarkov(s, o)));
   [20, 40, 80].forEach((w) => push(sigDrift(s, w)));
+  push(sigDecayMomentum(s));
+  push(sigAlternating(s));
+
   if (!cands.length) return { pick: s.length && s[s.length - 1] === 'B' ? 'P' : 'B', conf: 52, lot_hoa: false };
   let vB = 0, vP = 0;
   cands.forEach((c) => { if (c.pick === 'B') vB += c.w; else vP += c.w; });
   const tot = vB + vP;
   const pick = vB >= vP ? 'B' : 'P';
-  const conf = tot > 0 ? Math.round(50 + Math.min(24, (Math.abs(vB - vP) / tot) * 45)) : 52;
+  let conf = tot > 0 ? Math.round(50 + Math.min(26, (Math.abs(vB - vP) / tot) * 48)) : 52;
+
+  // Hiệu chỉnh nhẹ theo độ chính xác lịch sử thật của bàn (nếu đã đủ mẫu đối soát)
+  if (histRec && Array.isArray(histRec.history) && histRec.history.length >= 10) {
+    const recent = histRec.history.slice(0, 20).filter((h) => h.dung === true || h.dung === false);
+    if (recent.length >= 8) {
+      const ok = recent.filter((h) => h.dung === true).length;
+      const rate = ok / recent.length;
+      if (rate >= 0.62) conf = Math.min(82, conf + 4);
+      else if (rate <= 0.42) conf = Math.max(50, conf - 4);
+    }
+  }
+
   return { pick, conf, lot_hoa: isStrongPattern(sides, conf) };
 }
 
@@ -341,7 +384,7 @@ async function buildTableReal(env, ctx, tableKey, shoeId, roundNum, sides, isFal
   const sigStr = sides.join('');
 
   if (isFallback) {
-    const sig = predictNextSignal(sides);
+    const sig = predictNextSignal(sides, null);
     return {
       seq: sides,
       isFallback: true,
@@ -366,7 +409,7 @@ async function buildTableReal(env, ctx, tableKey, shoeId, roundNum, sides, isFal
   }
 
   if (shoeChanged || countDropped) {
-    // Sang shoe mới: chỉ reset pending & bộ đếm ván hiện tại, giữ nguyên lịch sử đối soát thật
+    // Sang shoe mới: chỉ reset pending & bộ đếm ván hiện tại, giữ nguyên lịch sử đối soát thật (không giới hạn)
     rec.shoeId = currentShoe;
     rec.lastHandCount = currentHandCount;
     rec.lastRound = currentRound;
@@ -389,12 +432,13 @@ async function buildTableReal(env, ctx, tableKey, shoeId, roundNum, sides, isFal
         lot_hoa: !!rec.pending.lot_hoa,
         ket_qua: actualCode === 'T' ? 'TIE' : (actualCode === 'B' ? 'BANKER' : 'PLAYER'),
         ket_qua_code: actualCode,
-        dung
+        dung,
+        ts: Date.now()
       };
       const idx = rec.history.findIndex((h) => String(h.shoeId || '') === String(entry.shoeId) && Number(h.van) === Number(entry.van));
       if (idx >= 0) rec.history[idx] = entry;
       else rec.history.unshift(entry);
-      // Không giới hạn độ dài rec.history (lưu không giới hạn trong RAM / KV nếu bật)
+      // Không ghi hist:* vào KV để tránh hết quota; lưu không giới hạn trong RAM phiên Worker
     }
     rec.pending = null;
   }
@@ -405,7 +449,7 @@ async function buildTableReal(env, ctx, tableKey, shoeId, roundNum, sides, isFal
 
   const nextRound = currentRound + 1;
   if (currentHandCount > 0 && (!rec.pending || rec.pending.atHandCount !== currentHandCount)) {
-    const sig = predictNextSignal(sides);
+    const sig = predictNextSignal(sides, rec);
     rec.pending = {
       round: nextRound,
       atHandCount: currentHandCount,
@@ -521,21 +565,6 @@ async function getKeyRecord(env, keyCode, forceKv = false) {
   return cached ? cached.rec : null;
 }
 
-async function getTokenRecord(env, tok, forceKv = false) {
-  if (!tok) return null;
-  const now = Date.now();
-  const cached = memDb.tokens.get(tok);
-  if (!forceKv && cached && now - cached.fetchedAt < TTL_TOKEN_CACHE_MS) {
-    return cached.rec;
-  }
-  const kvRec = await kvGetJson(env, 'tok:' + tok, null);
-  if (kvRec) {
-    memDb.tokens.set(tok, { rec: kvRec, fetchedAt: now });
-    return kvRec;
-  }
-  return cached ? cached.rec : null;
-}
-
 async function verifyClientToken(req, env) {
   const tok = getBearer(req);
   if (!tok) return null;
@@ -561,6 +590,52 @@ function serveAsset(request, env, pathOrUrl) {
   }
   const target = pathOrUrl instanceof Request ? pathOrUrl : new Request(pathOrUrl, request);
   return env.ASSETS.fetch(target);
+}
+
+// ================== TELEGRAM NOTI BOT ==================
+async function notifyTelegramKeyActivation(env, request, keyRec, keyCode, isNewDevice, clientHost) {
+  const botToken = String((env && (env.TELEGRAM_BOT_TOKEN || env.BOT_TOKEN)) || TELEGRAM_BOT_TOKEN_DEFAULT).trim();
+  const adminId  = String((env && (env.TELEGRAM_ADMIN_ID || env.ADMIN_ID || env.TELEGRAM_CHAT_ID)) || TELEGRAM_ADMIN_ID_DEFAULT).trim();
+  if (!botToken || !adminId) return;
+
+  const ip = String(
+    request.headers.get('CF-Connecting-IP') ||
+    request.headers.get('X-Forwarded-For') ||
+    'Unknown'
+  ).split(',')[0].trim();
+
+  const ua = String(request.headers.get('User-Agent') || 'Unknown').slice(0, 90);
+  const expSec = Number(keyRec.expiresAt || 0);
+  const expText = expSec > 0 ? new Date(expSec * 1000).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) : 'Không giới hạn';
+  const devUsed = Array.isArray(keyRec.devices) ? keyRec.devices.length : 1;
+  const devLimit = Number(keyRec.maxDevices || 1);
+  const maskedKey = keyCode.length <= 6 ? keyCode : `${keyCode.slice(0, 3)}***${keyCode.slice(-3)}`;
+  const nowVn = new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
+  const webUrl = clientHost ? `https://${clientHost}` : 'trycloudflare';
+
+  const text = [
+    'Kích Hoạt Key Thành Công✅',
+    '━━━━━━━━━━━━━━━━━━━━',
+    `🔑 Key: <code>${maskedKey}</code> (${isNewDevice ? 'Thiết bị mới' : 'Đăng nhập lại'})`,
+    `🌐 Web: <code>${webUrl}</code>`,
+    `IP📌: <code>${ip}</code>`,
+    `Hạn Sử Dụng 🗓️: <b>${expText}</b>`,
+    `Giới Hạn Thiết Bị 💻 : <b>${devUsed}/${devLimit}</b>`,
+    `📱 Thiết bị: <code>${ua}</code>`,
+    `🕒 Thời gian: ${nowVn}`,
+    '🛡️ Trạng thái: <b>ACTIVE • V17 PRO</b>'
+  ].join('\n');
+
+  await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      chat_id: adminId,
+      text,
+      parse_mode: 'HTML',
+      disable_web_page_preview: true
+    })
+  }).catch(() => {});
 }
 
 export default {
@@ -615,7 +690,7 @@ export default {
       return jsonResp({
         status: 'ok',
         runtime: 'trycloudflare-worker',
-        version: 'v16-no-kv-quota-real-acc',
+        version: 'v17-pro-tg-unlimited-hist',
         historyLimit: 'unlimited',
         kv: !!getKv(env),
         tables: list.length
@@ -651,7 +726,7 @@ export default {
           expiresAt: k.expiresAt, revoked: !!k.revoked
         });
       }
-      for (const [code, entry] of memDb.keys.entries()) {
+      for (const [, entry] of memDb.keys.entries()) {
         const k = entry && entry.rec;
         if (!k || seen.has(k.key)) continue;
         seen.add(k.key);
@@ -776,6 +851,11 @@ export default {
         memDb.keys.set(keyCode, { rec: keyRec, fetchedAt: Date.now() });
         await kvPutJson(env, 'key:' + keyCode, keyRec, Math.max(60, Number(keyRec.expiresAt) - nowSec));
       }
+      if (ctx && typeof ctx.waitUntil === 'function') {
+        ctx.waitUntil(notifyTelegramKeyActivation(env, request, keyRec, keyCode, isNewDevice, clientHost));
+      } else {
+        await notifyTelegramKeyActivation(env, request, keyRec, keyCode, isNewDevice, clientHost);
+      }
       const tokRec = { key: keyCode, domain: keyRec.domain || '*', expiresAt: Number(keyRec.expiresAt) };
       const token = await createStatelessToken('TOK', tokRec, secret);
       const aesKey = toBase64(await deriveSessionKeyBytes(token, secret));
@@ -808,7 +888,8 @@ export default {
           correct: x.built.correct,
           wrong: x.built.wrong,
           evaluated: x.built.evaluated,
-          max_win_streak: x.built.max_win_streak
+          max_win_streak: x.built.max_win_streak,
+          historyCount: x.built.hands.length
         }))
       }, auth.token, secret), 200, request);
     }
@@ -859,12 +940,13 @@ export default {
             pending_round: x.built.next ? x.built.next.round : null,
             status: 'PENDING',
             status_label: '⏳',
-            last_settled: null,
+            last_settled: x.built.hands[0] || null,
             accuracy: x.built.accuracy,
             correct: x.built.correct,
             wrong: x.built.wrong,
             evaluated: x.built.evaluated,
-            max_win_streak: x.built.max_win_streak
+            max_win_streak: x.built.max_win_streak,
+            historyCount: x.built.hands.length
           }))
         }, tok, secret), 200, request);
       }
