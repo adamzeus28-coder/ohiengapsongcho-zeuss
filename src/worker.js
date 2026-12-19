@@ -5,9 +5,9 @@ const LOGIN_HTML = '<!doctype html>\n<html lang="vi">\n<head>\n  <meta charset="
 const APP_HTML = '<!doctype html>\n<html lang="vi">\n<head>\n  <meta charset="utf-8">\n  <meta name="viewport" content="width=device-width,initial-scale=1">\n  <title>BACCARAT SEXY - LIVE</title>\n  <style>\n    *{box-sizing:border-box}\n    body{margin:0;background:#f7f5f0;font-family:system-ui,-apple-system,sans-serif;padding:12px;color:#111}\n    .hdr{background:#fff;border:3px solid #111;box-shadow:5px 5px 0 #111;padding:14px;margin-bottom:14px}\n    .hdr h1{margin:0 0 10px;font-size:20px}\n    .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}\n    button,.pill{border:2px solid #111;background:#fff;padding:8px 12px;font-weight:800;font-size:13px;cursor:pointer;box-shadow:3px 3px 0 #111}\n    .pill.live{background:#dcfce7}\n    .pill.acc{background:#fef3c7}\n    .btn-logout{background:#ffe4e6}\n    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}\n    .card{background:#fff;border:3px solid #111;box-shadow:4px 4px 0 #111;padding:12px}\n    .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}\n    .tb{font-weight:900;font-size:16px}\n    .pred{display:inline-block;padding:4px 10px;border:2px solid #111;font-weight:900;font-size:13px;color:#fff}\n    .pred.B{background:#e11d48}\n    .pred.P{background:#2563eb}\n    .meta{font-size:12px;color:#333;font-weight:700;display:flex;justify-content:space-between;margin-top:6px}\n    .lot{margin-top:6px;display:inline-block;background:#fde047;border:2px solid #111;padding:2px 6px;font-size:11px;font-weight:800}\n  </style>\n</head>\n<body>\n  <div class="hdr">\n    <h1>BACCARAT SEXY</h1>\n    <div class="bar">\n      <span class="pill live" id="statusPill">Đang tải...</span>\n      <span class="pill acc" id="accPill">Tỷ lệ thật: --% (--/--)</span>\n      <button id="btnRefresh">↻ LÀM MỚI</button>\n      <button class="btn-logout" id="btnLogout">THOÁT KEY</button>\n    </div>\n  </div>\n  <div class="grid" id="grid"></div>\n  <script>\n    const tok = window.__Z_TOK || (function(){try{return sessionStorage.getItem(\'z_tok\')||\'\';}catch(_){return \'\';}})();\n    const aesB64 = window.__Z_AES || (function(){try{return sessionStorage.getItem(\'z_aes\')||\'\';}catch(_){return \'\';}})();\n    const statusPill = document.getElementById(\'statusPill\');\n    const accPill = document.getElementById(\'accPill\');\n    const grid = document.getElementById(\'grid\');\n\n    function b64ToBytes(b64){\n      if(!b64 || typeof b64 !== \'string\') return new Uint8Array(0);\n      let s = b64.replace(/-/g, \'+\').replace(/_/g, \'/\').replace(/\s+/g, \'\');\n      while(s.length % 4) s += \'=\';\n      const bin = atob(s);\n      const out = new Uint8Array(bin.length);\n      for(let i=0;i<bin.length;i++) out[i] = bin.charCodeAt(i);\n      return out;\n    }\n\n    async function decPayload(obj){\n      if(!obj || !obj.enc) return obj;\n      if(!aesB64) return { success: false, error: \'Thiếu AES key\' };\n      const keyBytes = b64ToBytes(aesB64);\n      const iv = b64ToBytes(obj.iv);\n      const tag = b64ToBytes(obj.tag);\n      const cipher = b64ToBytes(obj.cipher);\n      const combined = new Uint8Array(cipher.length + tag.length);\n      combined.set(cipher, 0);\n      combined.set(tag, cipher.length);\n      const ck = await crypto.subtle.importKey(\'raw\', keyBytes, {name:\'AES-GCM\'}, false, [\'decrypt\']);\n      const plain = await crypto.subtle.decrypt({name:\'AES-GCM\', iv}, ck, combined);\n      return JSON.parse(new TextDecoder().decode(plain));\n    }\n\n    async function fetchEnc(path){\n      const r = await fetch(path, { headers: { \'Authorization\': \'Bearer \' + tok } });\n      if(r.status === 401){ logout(); throw new Error(\'Hết phiên\'); }\n      const j = await r.json();\n      return decPayload(j);\n    }\n\n    function logout(){\n      window.__Z_TOK=\'\';window.__Z_AES=\'\';\n      try{sessionStorage.removeItem(\'z_tok\');sessionStorage.removeItem(\'z_aes\');}catch(_){}\n      location.href = \'/\';\n    }\n\n    async function tick(force){\n      try {\n        const q = force ? \'?force=1&_t=\' + Date.now() : \'?_t=\' + Date.now();\n        const [feed, sum] = await Promise.all([\n          fetchEnc(\'/api/dudoan\' + q),\n          fetchEnc(\'/api/summary\' + q)\n        ]);\n        const list = (feed && feed.data) || [];\n        statusPill.textContent = list.length + \' bàn hoạt động\';\n        const acc = sum && typeof sum.avgAcc === \'number\' ? sum.avgAcc : 0;\n        const ok = sum && sum.totalCorrect || 0;\n        const ev = sum && sum.totalEval || 0;\n        accPill.textContent = \'Tỷ lệ thật: \' + acc + \'% (\' + ok + \'/\' + ev + \')\';\n\n        grid.innerHTML = list.map(t => {\n          const isB = t.du_doan === \'BANKER\';\n          return \'<div class="card">\'\n            + \'<div class="top"><span class="tb">Bàn \' + t.table + \'</span>\'\n            + \'<span class="pred \' + (isB ? \'B\' : \'P\') + \'">\' + t.du_doan + \'</span></div>\'\n            + \'<div class="meta"><span>Tin cậy: \' + t.confidence + \'%</span><span>Ván: \' + (t.round || \'-\') + \'</span></div>\'\n            + (t.lot_hoa ? \'<span class="lot">Cầu mạnh / Lót Hoà</span>\' : \'\')\n            + \'</div>\';\n        }).join(\'\');\n      } catch (e) {\n        statusPill.textContent = (e && e.message) ? e.message : \'Lỗi tải dữ liệu\';\n      }\n    }\n\n    document.getElementById(\'btnRefresh\').onclick = () => tick(true);\n    document.getElementById(\'btnLogout\').onclick = logout;\n    tick(true);\n    setInterval(() => tick(false), 4500);\n  </script>\n</body>\n</html>';
 
 const TTL_TOKEN_CACHE_MS = 5 * 60 * 1000;
-const TTL_KEY_CACHE_MS   = 5 * 60 * 1000;
+const TTL_KEY_CACHE_MS   = 30 * 60 * 1000;
 const TTL_ADMIN_CACHE_MS = 15 * 60 * 1000;
-const TTL_KEYS_LIST_MS   = 60 * 1000;
+const TTL_KEYS_LIST_MS   = 10 * 60 * 1000;
 const TTL_FEED_CACHE_MS  = 4000;
 const TTL_DATA_CACHE_MS  = 3500;
 
@@ -303,22 +303,11 @@ function predictNextSignal(sides) {
 
 async function loadTableHist(env, tableKey) {
   const key = String(tableKey).toUpperCase();
-  const cached = memDb.realStore.get(key);
-  if (cached) return cached;
-
-  const kvRec = await kvGetJson(env, 'hist:' + key, null);
-  const rec = (kvRec && Array.isArray(kvRec.history))
-    ? {
-        shoeId: String(kvRec.shoeId || ''),
-        lastHandCount: Number(kvRec.lastHandCount || 0),
-        lastRound: Number(kvRec.lastRound || 0),
-        lastSig: String(kvRec.lastSig || ''),
-        pending: kvRec.pending || null,
-        history: kvRec.history.slice(0, 100)
-      }
-    : { shoeId: '', lastHandCount: 0, lastRound: 0, lastSig: '', pending: null, history: [] };
-
-  memDb.realStore.set(key, rec);
+  let rec = memDb.realStore.get(key);
+  if (!rec) {
+    rec = { shoeId: '', lastHandCount: 0, lastRound: 0, lastSig: '', pending: null, history: [] };
+    memDb.realStore.set(key, rec);
+  }
   return rec;
 }
 
@@ -439,18 +428,7 @@ async function buildTableReal(env, ctx, tableKey, shoeId, roundNum, sides, isFal
 
   memDb.realStore.set(key, rec);
 
-  if (shouldPersistKv) {
-    const putPromise = kvPutJson(env, 'hist:' + key, {
-      shoeId: rec.shoeId,
-      lastHandCount: rec.lastHandCount,
-      lastRound: rec.lastRound,
-      lastSig: rec.lastSig,
-      pending: rec.pending,
-      history: rec.history
-    }, 7 * 86400);
-    if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(putPromise);
-    else await putPromise;
-  }
+  // Low-KV mode: lịch sử đối soát giữ trong RAM để tiết kiệm 95%+ KV ops
 
   return summarizeHist(rec, sides);
 }
@@ -490,21 +468,51 @@ function getBearer(req) {
   return auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
 }
 
+
+async function signHmacHex(secret, payload) {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const sig = await crypto.subtle.sign('HMAC', key, enc.encode(payload));
+  return Array.from(new Uint8Array(sig), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function timingSafeEqualHex(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+async function createStatelessToken(prefix, dataObj, secret) {
+  const payloadB64 = toBase64(new TextEncoder().encode(JSON.stringify(dataObj))).replace(/=+$/, '');
+  const sig = await signHmacHex(secret, `${prefix}.${payloadB64}`);
+  return `${prefix}.${payloadB64}.${sig}`;
+}
+
+async function verifyStatelessToken(prefix, token, secret) {
+  if (!token || typeof token !== 'string') return null;
+  const parts = token.split('.');
+  if (parts.length !== 3 || parts[0] !== prefix) return null;
+  const [, payloadB64, sig] = parts;
+  const expected = await signHmacHex(secret, `${prefix}.${payloadB64}`);
+  if (!timingSafeEqualHex(sig, expected)) return null;
+  try {
+    let b64 = payloadB64.replace(/-/g, '+').replace(/_/g, '/');
+    while (b64.length % 4) b64 += '=';
+    const jsonStr = new TextDecoder().decode(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)));
+    return JSON.parse(jsonStr);
+  } catch (_) {
+    return null;
+  }
+}
+
 async function verifyAdmin(req, env) {
   const tok = getBearer(req);
   if (!tok) return false;
-  const now = Date.now();
-  const memExp = memDb.adminSessions.get(tok) || 0;
-  if (memExp > now) return true;
-
-  const kvExp = await kvGetJson(env, 'adm:' + tok, 0);
-  const exp = Number(kvExp || 0);
-  if (!exp || now > exp) {
-    memDb.adminSessions.delete(tok);
-    return false;
-  }
-  memDb.adminSessions.set(tok, Math.min(exp, now + TTL_ADMIN_CACHE_MS));
-  return true;
+  const secret = (env && env.MASTER_KEY_SECRET) || '';
+  if (!secret) return false;
+  const data = await verifyStatelessToken('ADM', tok, secret);
+  return Boolean(data && data.exp && Date.now() <= Number(data.exp));
 }
 
 async function getKeyRecord(env, keyCode, forceKv = false) {
@@ -541,19 +549,21 @@ async function getTokenRecord(env, tok, forceKv = false) {
 async function verifyClientToken(req, env) {
   const tok = getBearer(req);
   if (!tok) return null;
-  const rec = await getTokenRecord(env, tok, false);
-  if (!rec) return null;
+  const secret = (env && env.MASTER_KEY_SECRET) || '';
+  if (!secret) return null;
+  const rec = await verifyStatelessToken('TOK', tok, secret);
+  if (!rec || !rec.key) return null;
   const nowSec = Math.floor(Date.now() / 1000);
   if (nowSec > Number(rec.expiresAt || 0)) return null;
-  const keyRec = await getKeyRecord(env, rec.key, false);
-  if (!keyRec || keyRec.revoked || nowSec > Number(keyRec.expiresAt || 0)) return null;
+  const cached = memDb.keys.get(String(rec.key).toUpperCase());
+  if (cached && cached.rec && cached.rec.revoked) return null;
   const urlHost = normalizeHost(new URL(req.url).hostname);
   const fwdHost = normalizeHost(req.headers.get('X-Forwarded-Host') || req.headers.get('X-Client-Host') || '');
-  const allowed = String(keyRec.domain || '*').trim().toLowerCase();
+  const allowed = String(rec.domain || '*').trim().toLowerCase();
   if (allowed && allowed !== '*') {
     if (!hostMatches(urlHost, allowed) && !hostMatches(fwdHost, allowed)) return null;
   }
-  return { token: tok, keyRec };
+  return { token: tok, keyRec: rec };
 }
 
 function serveAsset(request, env, pathOrUrl) {
@@ -661,7 +671,7 @@ export default {
 
     if (pathname === '/health') {
       const list = await fetchUpstreamFeed(env, false);
-      return jsonResp({ status: 'ok', runtime: 'cloudflare-worker', version: 'v13', historyBadges: false, kv: !!getKv(env), tables: list.length }, 200, request);
+      return jsonResp({ status: 'ok', runtime: 'cloudflare-worker', version: 'v15-low-kv', historyBadges: false, kv: !!getKv(env), tables: list.length }, 200, request);
     }
 
     if (request.method === 'POST' && pathname === '/api/admin/login') {
@@ -670,14 +680,9 @@ export default {
       if (!adminUser || !adminPass || String(body.username || '').trim() !== adminUser || String(body.password || '') !== adminPass) {
         return jsonResp({ success: false, error: 'Sai tài khoản hoặc mật khẩu admin' }, 401, request);
       }
-      const adminToken = 'ADM-' + randomHex(24);
       const expMs = Date.now() + 12 * 3600 * 1000;
+      const adminToken = await createStatelessToken('ADM', { u: adminUser, exp: expMs }, secret);
       memDb.adminSessions.set(adminToken, expMs);
-      if (ctx && typeof ctx.waitUntil === 'function') {
-        ctx.waitUntil(kvPutJson(env, 'adm:' + adminToken, expMs, 12 * 3600));
-      } else {
-        await kvPutJson(env, 'adm:' + adminToken, expMs, 12 * 3600);
-      }
       return jsonResp({ success: true, adminToken, domain: normalizeHost(url.hostname) }, 200, request);
     }
 
@@ -809,7 +814,7 @@ export default {
       const keyCode = String(body.key || '').trim().toUpperCase();
       const deviceId = String(body.deviceId || '').trim() || ('ANON_' + randomHex(8));
       const clientHost = normalizeHost(body.domain || request.headers.get('X-Client-Host') || url.hostname);
-      const keyRec = await getKeyRecord(env, keyCode, true);
+      const keyRec = await getKeyRecord(env, keyCode, false);
       const nowSec = Math.floor(Date.now() / 1000);
       if (!keyRec || keyRec.revoked) return jsonResp({ success: false, error: 'Key không tồn tại hoặc đã bị thu hồi' }, 404, request);
       if (nowSec > Number(keyRec.expiresAt || 0)) return jsonResp({ success: false, error: 'Key đã hết hạn' }, 403, request);
@@ -837,15 +842,10 @@ export default {
       } else {
         await notifyTelegramKeyActivation(env, request, keyRec, keyCode, isNewDevice, clientHost);
       }
-      const token = 'TOK_' + randomHex(24);
+      const tokRec = { key: keyCode, domain: keyRec.domain || '*', expiresAt: Number(keyRec.expiresAt) };
+      const token = await createStatelessToken('TOK', tokRec, secret);
       const aesKey = toBase64(await deriveSessionKeyBytes(token, secret));
-      const tokRec = { key: keyCode, expiresAt: Number(keyRec.expiresAt) };
       memDb.tokens.set(token, { rec: tokRec, fetchedAt: Date.now() });
-      if (ctx && typeof ctx.waitUntil === 'function') {
-        ctx.waitUntil(kvPutJson(env, 'tok:' + token, tokRec, Math.max(60, Number(keyRec.expiresAt) - nowSec)));
-      } else {
-        await kvPutJson(env, 'tok:' + token, tokRec, Math.max(60, Number(keyRec.expiresAt) - nowSec));
-      }
       return jsonResp({
         success: true, token, aesKey,
         domain: keyRec.domain, durationDays: keyRec.durationDays,
