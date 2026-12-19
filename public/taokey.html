@@ -20,90 +20,38 @@
   th{background:#0d0d0d;color:#fff}
   .msg{margin-top:10px;font-weight:800;color:#dc2626}
   .ver{font-size:10px;color:#999;text-align:center;margin-top:14px;font-family:monospace}
-
-  /* ═══ DASHBOARD THỐNG KÊ ═══ */
-  .stats-grid{
-    display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));
-    gap:8px;margin-bottom:14px;
-  }
-  .stat-card{
-    background:#fff;border:2px solid #0d0d0d;padding:10px 8px;
-    box-shadow:3px 3px 0 #0d0d0d;text-align:center;
-  }
+  .stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-bottom:14px}
+  .stat-card{background:#fff;border:2px solid #0d0d0d;padding:10px 8px;box-shadow:3px 3px 0 #0d0d0d;text-align:center}
   .stat-card .num{font-size:22px;font-weight:900;line-height:1;margin-bottom:4px}
   .stat-card .lbl{font-size:10px;font-weight:800;text-transform:uppercase;color:#555}
   .stat-card.active .num{color:#16a34a}
   .stat-card.forever .num{color:#d97706}
   .stat-card.revoked .num{color:#dc2626}
   .stat-card.expired .num{color:#64748b}
-
-  /* ═══ DANH SÁCH KEY ĐANG HOẠT ĐỘNG ═══ */
-  .active-section{
-    background:#f0fdf4;border:3px solid #16a34a;
-    box-shadow:5px 5px 0 #16a34a;padding:14px;margin-bottom:16px;
-  }
-  .active-head{
-    display:flex;align-items:center;justify-content:space-between;
-    margin-bottom:10px;flex-wrap:wrap;gap:8px;
-  }
-  .active-title{
-    font-size:15px;font-weight:900;text-transform:uppercase;color:#15803d;
-    display:flex;align-items:center;gap:8px;
-  }
-  .active-count{
-    background:#16a34a;color:#fff;padding:2px 10px;border-radius:999px;
-    font-size:13px;font-weight:900;border:2px solid #0d0d0d;
-  }
-  .active-list{
-    display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;
-  }
-  .active-item{
-    background:#fff;border:2px solid #0d0d0d;padding:8px 10px;
-    box-shadow:2px 2px 0 #0d0d0d;font-size:12px;font-weight:800;
-    display:flex;justify-content:space-between;align-items:center;gap:6px;
-  }
-  .active-item .akey{
-    font-family:monospace;font-size:12px;font-weight:900;
-    cursor:pointer;color:#0d0d0d;
-  }
+  .active-section{background:#f0fdf4;border:3px solid #16a34a;box-shadow:5px 5px 0 #16a34a;padding:14px;margin-bottom:16px}
+  .active-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;flex-wrap:wrap;gap:8px}
+  .active-title{font-size:15px;font-weight:900;text-transform:uppercase;color:#15803d;display:flex;align-items:center;gap:8px}
+  .active-count{background:#16a34a;color:#fff;padding:2px 10px;border-radius:999px;font-size:13px;font-weight:900;border:2px solid #0d0d0d}
+  .active-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
+  .active-item{background:#fff;border:2px solid #0d0d0d;padding:8px 10px;box-shadow:2px 2px 0 #0d0d0d;font-size:12px;font-weight:800;display:flex;justify-content:space-between;align-items:center;gap:6px}
+  .active-item .akey{font-family:monospace;font-size:12px;font-weight:900;cursor:pointer;color:#0d0d0d}
   .active-item .akey:hover{text-decoration:underline}
   .active-item .ameta{font-size:10px;color:#555;font-weight:700}
-  .active-empty{
-    text-align:center;padding:14px;color:#666;font-size:12px;font-weight:800;
-  }
-
-  /* SEARCH BAR */
+  .active-empty{text-align:center;padding:14px;color:#666;font-size:12px;font-weight:800}
   .search-bar{display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
-  .search-input{
-    flex:1;min-width:180px;background:#fff;border:2px solid #0d0d0d;
-    padding:9px 11px;font-weight:700;font-size:13px;outline:none;
-  }
+  .search-input{flex:1;min-width:180px;background:#fff;border:2px solid #0d0d0d;padding:9px 11px;font-weight:700;font-size:13px;outline:none}
   .search-input:focus{box-shadow:0 0 0 2px #ffde59}
   .search-clear{background:#fee2e2;padding:9px 12px;font-size:12px}
-  .search-count{
-    font-size:12px;font-weight:800;color:#666;
-    background:#fef3c7;border:2px solid #0d0d0d;padding:6px 10px;
-  }
+  .search-count{font-size:12px;font-weight:800;color:#666;background:#fef3c7;border:2px solid #0d0d0d;padding:6px 10px}
   .filter-pills{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
-  .pill{
-    padding:5px 10px;font-size:11px;font-weight:900;
-    border:2px solid #0d0d0d;background:#fff;cursor:pointer;
-    box-shadow:2px 2px 0 #0d0d0d;
-  }
+  .pill{padding:5px 10px;font-size:11px;font-weight:900;border:2px solid #0d0d0d;background:#fff;cursor:pointer;box-shadow:2px 2px 0 #0d0d0d}
   .pill.active{background:#0d0d0d;color:#ffde59}
-
-  /* BADGES */
-  .badge{
-    display:inline-block;padding:2px 8px;border:2px solid #0d0d0d;
-    font-size:11px;font-weight:900;border-radius:3px;
-  }
+  .badge{display:inline-block;padding:2px 8px;border:2px solid #0d0d0d;font-size:11px;font-weight:900;border-radius:3px}
   .badge.active{background:#dcfce7;color:#065f46}
   .badge.forever{background:#fef3c7;color:#92400e}
   .badge.revoked{background:#fee2e2;color:#991b1b}
   .badge.banned{background:#0d0d0d;color:#fff}
   .badge.expired{background:#e2e8f0;color:#475569}
-
-  /* ACTION BUTTONS */
   .act-btns{display:flex;gap:4px;flex-wrap:wrap}
   .btn-sm{padding:4px 8px;font-size:11px;box-shadow:2px 2px 0 #0d0d0d;border-width:2px}
   .btn-extend{background:#e0f2fe}
@@ -112,39 +60,19 @@
   .btn-ban{background:#0d0d0d;color:#fff}
   .btn-unban{background:#dcfce7}
   .btn-copy{background:#dbeafe}
-
   tr.banned td{background:#fef2f2}
   tr.revoked td{opacity:0.6}
-
-  #z-badge{
-    position:fixed;bottom:6px;right:8px;
-    font-size:11px;font-weight:900;
-    font-family:'Segoe UI',system-ui,sans-serif;
-    color:#0d0d0d;background:#ffde59;
-    border:2px solid #0d0d0d;border-radius:50%;
-    width:22px;height:22px;display:grid;place-items:center;
-    box-shadow:2px 2px 0 #0d0d0d;z-index:99999;
-    user-select:none;pointer-events:none;line-height:1;
-  }
+  #z-badge{position:fixed;bottom:6px;right:8px;font-size:11px;font-weight:900;font-family:'Segoe UI',system-ui,sans-serif;color:#0d0d0d;background:#ffde59;border:2px solid #0d0d0d;border-radius:50%;width:22px;height:22px;display:grid;place-items:center;box-shadow:2px 2px 0 #0d0d0d;z-index:99999;user-select:none;pointer-events:none;line-height:1}
 </style>
 </head>
 <body>
-
 <div id="z-badge" title="Zeuss">Z</div>
-
 <div class="box">
   <h1>Hệ Thống Tạo Key BCR</h1>
-
   <form id="loginPanel" autocomplete="off" onsubmit="event.preventDefault();loginAdmin()">
     <div class="row">
-      <div>
-        <label>Tài khoản Admin</label>
-        <input id="admUser" type="text" name="u_no_autofill" autocomplete="off" autocapitalize="none" spellcheck="false">
-      </div>
-      <div>
-        <label>Mật khẩu Admin</label>
-        <input id="admPass" type="password" name="p_no_autofill" autocomplete="new-password">
-      </div>
+      <div><label>Tài khoản Admin</label><input id="admUser" type="text" name="u_no_autofill" autocomplete="off" autocapitalize="none" spellcheck="false"></div>
+      <div><label>Mật khẩu Admin</label><input id="admPass" type="password" name="p_no_autofill" autocomplete="new-password"></div>
     </div>
     <button type="submit">Đăng nhập</button>
     <div class="msg" id="loginMsg"></div>
@@ -152,8 +80,6 @@
 
   <div id="adminPanel" style="display:none">
     <div class="meta" id="domainInfo"></div>
-
-    <!-- ═══ DASHBOARD THỐNG KÊ ═══ -->
     <div class="stats-grid" id="statsGrid">
       <div class="stat-card active"><div class="num" id="statActive">0</div><div class="lbl">🟢 Hoạt động</div></div>
       <div class="stat-card forever"><div class="num" id="statForever">0</div><div class="lbl">♾️ Vĩnh viễn</div></div>
@@ -162,26 +88,17 @@
       <div class="stat-card"><div class="num" id="statTotal">0</div><div class="lbl">📊 Tổng</div></div>
     </div>
 
-    <!-- ═══ DANH SÁCH KEY ĐANG HOẠT ĐỘNG ═══ -->
     <div class="active-section" id="activeSection">
       <div class="active-head">
         <div class="active-title">🟢 Danh Sách Key Đang Hoạt Động <span class="active-count" id="activeCount">0</span></div>
         <button type="button" class="search-clear" onclick="copyAllActive()" style="background:#dbeafe">📋 Copy tất cả</button>
       </div>
-      <div class="active-list" id="activeList">
-        <div class="active-empty">Chưa có key nào đang hoạt động</div>
-      </div>
+      <div class="active-list" id="activeList"><div class="active-empty">Chưa có key nào đang hoạt động</div></div>
     </div>
 
     <div class="row">
-      <div>
-        <label>Tên miền key (* = mọi thiết bị/domain đều nhập được)</label>
-        <input id="keyDomain" value="*">
-      </div>
-      <div>
-        <label>Key tùy chọn (để trống để tự sinh)</label>
-        <input id="keyCustom" autocomplete="off">
-      </div>
+      <div><label>Tên miền key (* = mọi thiết bị/domain đều nhập được)</label><input id="keyDomain" value="*"></div>
+      <div><label>Key tùy chọn (để trống để tự sinh)</label><input id="keyCustom" autocomplete="off"></div>
     </div>
     <div class="row">
       <div>
@@ -195,24 +112,19 @@
           <option value="forever">Vĩnh viễn (không hết hạn)</option>
         </select>
       </div>
-      <div>
-        <label>Giới hạn thiết bị</label>
-        <input id="keyDevices" type="number" value="1" min="1" max="50">
-      </div>
+      <div><label>Giới hạn thiết bị</label><input id="keyDevices" type="number" value="1" min="1" max="50"></div>
     </div>
     <button type="button" onclick="createKey()">Tạo Key</button>
     <button type="button" style="background:#dbeafe;margin-left:8px" onclick="loadKeys()">Tải danh sách</button>
     <button type="button" style="background:#fef3c7;margin-left:8px" onclick="resetHistory()">Xóa lịch sử đối soát</button>
     <div class="msg" id="keyMsg"></div>
 
-    <!-- SEARCH BAR -->
     <div class="search-bar">
       <input id="searchKeyInput" class="search-input" type="text" placeholder="🔍 Tìm key, domain, trạng thái..." oninput="filterKeyTable()">
       <button type="button" class="search-clear" onclick="clearSearch()">✕ Xóa</button>
       <span class="search-count" id="searchCount">0 / 0</span>
     </div>
 
-    <!-- FILTER PILLS -->
     <div class="filter-pills">
       <button type="button" class="pill active" data-filter="all" onclick="setStatusFilter('all',this)">Tất cả</button>
       <button type="button" class="pill" data-filter="active" onclick="setStatusFilter('active',this)">🟢 Hoạt động</button>
@@ -222,20 +134,10 @@
     </div>
 
     <table>
-      <thead>
-        <tr>
-          <th>Key</th>
-          <th>Tên miền</th>
-          <th>Thời hạn</th>
-          <th>Thiết bị</th>
-          <th>Trạng thái</th>
-          <th>Thao tác</th>
-        </tr>
-      </thead>
+      <thead><tr><th>Key</th><th>Tên miền</th><th>Thời hạn</th><th>Thiết bị</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
       <tbody id="keyRows"></tbody>
     </table>
-
-    <div class="ver">v22.3 · Zeuss Admin · +ActiveList +Filters +Stats</div>
+    <div class="ver">v23 · Zeuss Admin · Security Fix</div>
   </div>
 </div>
 
@@ -245,347 +147,154 @@ let allKeys = [];
 let currentStatusFilter = 'all';
 const $ = id => document.getElementById(id);
 
-async function loginAdmin() {
+async function loginAdmin(){
   $('loginMsg').textContent = '';
   const res = await fetch('/api/admin/login', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      username: ($('admUser').value || '').trim(),
-      password: $('admPass').value || ''
-    })
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ username:($('admUser').value||'').trim(), password:$('admPass').value||'' })
   });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok || !data.success) {
-    $('loginMsg').textContent = data.error || 'Đăng nhập thất bại';
-    return;
-  }
+  const data = await res.json().catch(()=>({}));
+  if(!res.ok || !data.success){ $('loginMsg').textContent = data.error || 'Đăng nhập thất bại'; return; }
   adminToken = data.adminToken;
-  $('admUser').value = '';
-  $('admPass').value = '';
+  $('admUser').value = ''; $('admPass').value = '';
   $('loginPanel').style.display = 'none';
   $('adminPanel').style.display = 'block';
   $('keyDomain').value = '*';
-  $('domainInfo').textContent = `Tên miền hiện tại: ${data.domain || location.hostname} • Mặc định domain key: * (khách nhập được mọi nơi)`;
+  $('domainInfo').textContent = 'Tên miền hiện tại: '+(data.domain||location.hostname)+' • Mặc định domain key: * (khách nhập được mọi nơi)';
   loadKeys();
 }
 
-async function createKey() {
+async function createKey(){
   const rawDur = $('keyDuration').value;
-  const payload = {
-    domain: ($('keyDomain').value || '*').trim() || '*',
-    key: ($('keyCustom').value || '').trim(),
-    maxDevices: Number($('keyDevices').value || 1)
-  };
+  const payload = { domain:($('keyDomain').value||'*').trim()||'*', key:($('keyCustom').value||'').trim(), maxDevices:Number($('keyDevices').value||1) };
   let durLabel = '';
-  if (rawDur === 'forever') {
-    payload.forever = true;
-    durLabel = 'Vĩnh viễn';
-  } else {
-    const [unit, val] = rawDur.split(':');
-    if (unit === 'h') {
-      payload.durationHours = Number(val);
-      durLabel = val + ' giờ';
-    } else {
-      payload.durationDays = Number(val);
-      durLabel = val + ' ngày';
-    }
-  }
-
+  if(rawDur === 'forever'){ payload.forever = true; durLabel = 'Vĩnh viễn'; }
+  else { const parts = rawDur.split(':'); const unit=parts[0], val=Number(parts[1]); if(unit==='h'){ payload.durationHours=val; durLabel=val+' giờ'; } else { payload.durationDays=val; durLabel=val+' ngày'; } }
   const res = await fetch('/api/admin/keys', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + adminToken },
+    method:'POST', headers:{'Content-Type':'application/json','Authorization':'Bearer '+adminToken},
     body: JSON.stringify(payload)
   });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok || !data.success) {
-    $('keyMsg').style.color = '#dc2626';
-    $('keyMsg').textContent = data.error || 'Không tạo được key';
-    return;
-  }
-  $('keyMsg').style.color = '#15803d';
-  $('keyMsg').textContent = `Đã tạo key: ${data.key.key} (Domain: ${data.key.domain} | Hạn: ${durLabel} | Max: ${data.key.maxDevices} TB)`;
+  const data = await res.json().catch(()=>({}));
+  if(!res.ok || !data.success){ $('keyMsg').style.color='#dc2626'; $('keyMsg').textContent=data.error||'Không tạo được key'; return; }
+  $('keyMsg').style.color='#15803d';
+  $('keyMsg').textContent = 'Đã tạo key: '+data.key.key+' (Domain: '+data.key.domain+' | Hạn: '+durLabel+' | Max: '+data.key.maxDevices+' TB)';
   $('keyCustom').value = '';
   loadKeys();
 }
+function toggleForever(){}
 
-function toggleForever() {}
-
-async function revokeKey(key) {
-  if (!confirm('Khóa tạm key ' + key + '? (Có thể mở khóa lại)')) return;
-  await fetch('/api/admin/keys/revoke', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + adminToken },
-    body: JSON.stringify({ key })
-  });
-  $('keyMsg').style.color = '#15803d';
-  $('keyMsg').textContent = 'Đã khóa key ' + key;
-  loadKeys();
+async function revokeKey(key){
+  if(!confirm('Khóa tạm key '+key+'? (Có thể mở khóa lại)')) return;
+  await fetch('/api/admin/keys/revoke', { method:'POST', headers:{'Content-Type':'application/json','Authorization':'Bearer '+adminToken}, body: JSON.stringify({ key }) });
+  $('keyMsg').style.color='#15803d'; $('keyMsg').textContent='Đã khóa key '+key; loadKeys();
+}
+async function unrevokeKey(key){
+  if(!confirm('Mở khóa key '+key+'?')) return;
+  await fetch('/api/admin/keys/unrevoke', { method:'POST', headers:{'Content-Type':'application/json','Authorization':'Bearer '+adminToken}, body: JSON.stringify({ key }) });
+  $('keyMsg').style.color='#15803d'; $('keyMsg').textContent='Đã mở khóa key '+key; loadKeys();
+}
+async function banKey(key){
+  if(!confirm('BAN VĨNH VIỄN key '+key+'?')) return;
+  await fetch('/api/admin/keys/revoke', { method:'POST', headers:{'Content-Type':'application/json','Authorization':'Bearer '+adminToken}, body: JSON.stringify({ key, banned: true }) });
+  const k = allKeys.find(x=>x.key===key); if(k) k.banned = true;
+  $('keyMsg').style.color='#dc2626'; $('keyMsg').textContent='🔒 Đã BAN key '+key; loadKeys();
+}
+async function unbanKey(key){
+  if(!confirm('Bỏ BAN key '+key+'?')) return;
+  await fetch('/api/admin/keys/unrevoke', { method:'POST', headers:{'Content-Type':'application/json','Authorization':'Bearer '+adminToken}, body: JSON.stringify({ key }) });
+  const k = allKeys.find(x=>x.key===key); if(k) k.banned = false;
+  $('keyMsg').style.color='#15803d'; $('keyMsg').textContent='🔓 Đã bỏ BAN key '+key; loadKeys();
+}
+function fmtDuration(k){ if(k.forever) return 'Vĩnh viễn'; if(k.durationHours && k.durationHours < 24) return k.durationHours+' giờ'; if(k.durationDays) return k.durationDays+' ngày'; return '-'; }
+function fmtExpires(k){ if(k.forever) return 'Vĩnh viễn'; return new Date(k.expiresAt*1000).toLocaleString('vi-VN'); }
+function getKeyStatus(k){
+  if(k.banned) return { cls:'banned', text:'🔒 BANNED' };
+  if(k.revoked) return { cls:'revoked', text:'ĐÃ KHÓA' };
+  if(k.forever) return { cls:'forever', text:'VĨNH VIỄN' };
+  const nowSec = Math.floor(Date.now()/1000);
+  if(nowSec > Number(k.expiresAt||0)) return { cls:'expired', text:'HẾT HẠN' };
+  return { cls:'active', text:'HOẠT ĐỘNG' };
 }
 
-async function unrevokeKey(key) {
-  if (!confirm('Mở khóa key ' + key + '?')) return;
-  await fetch('/api/admin/keys/unrevoke', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + adminToken },
-    body: JSON.stringify({ key })
-  });
-  $('keyMsg').style.color = '#15803d';
-  $('keyMsg').textContent = 'Đã mở khóa key ' + key;
-  loadKeys();
+function renderStats(keys){
+  let active=0, forever=0, revoked=0, expired=0;
+  const nowSec = Math.floor(Date.now()/1000);
+  keys.forEach(k => { if(k.banned||k.revoked){ revoked++; return; } if(k.forever){ forever++; active++; return; } if(nowSec > Number(k.expiresAt||0)){ expired++; return; } active++; });
+  $('statActive').textContent = active; $('statForever').textContent = forever;
+  $('statRevoked').textContent = revoked; $('statExpired').textContent = expired; $('statTotal').textContent = keys.length;
 }
-
-async function banKey(key) {
-  if (!confirm('BAN VĨNH VIỄN key ' + key + '?\n\nTiếp tục?')) return;
-  await fetch('/api/admin/keys/revoke', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + adminToken },
-    body: JSON.stringify({ key, banned: true })
-  });
-  const k = allKeys.find(x => x.key === key);
-  if (k) k.banned = true;
-  $('keyMsg').style.color = '#dc2626';
-  $('keyMsg').textContent = '🔒 Đã BAN key ' + key + ' (vĩnh viễn)';
-  loadKeys();
-}
-
-async function unbanKey(key) {
-  if (!confirm('Bỏ BAN key ' + key + '?')) return;
-  await fetch('/api/admin/keys/unrevoke', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + adminToken },
-    body: JSON.stringify({ key })
-  });
-  const k = allKeys.find(x => x.key === key);
-  if (k) k.banned = false;
-  $('keyMsg').style.color = '#15803d';
-  $('keyMsg').textContent = '🔓 Đã bỏ BAN key ' + key;
-  loadKeys();
-}
-
-function fmtDuration(k) {
-  if (k.forever) return 'Vĩnh viễn';
-  if (k.durationHours && k.durationHours < 24) return k.durationHours + ' giờ';
-  if (k.durationDays) return k.durationDays + ' ngày';
-  return '-';
-}
-
-function fmtExpires(k) {
-  if (k.forever) return 'Vĩnh viễn';
-  return new Date(k.expiresAt * 1000).toLocaleString('vi-VN');
-}
-
-function getKeyStatus(k) {
-  if (k.banned) return { cls: 'banned', text: '🔒 BANNED' };
-  if (k.revoked) return { cls: 'revoked', text: 'ĐÃ KHÓA' };
-  if (k.forever) return { cls: 'forever', text: 'VĨNH VIỄN' };
-  const nowSec = Math.floor(Date.now() / 1000);
-  if (nowSec > Number(k.expiresAt || 0)) return { cls: 'expired', text: 'HẾT HẠN' };
-  return { cls: 'active', text: 'HOẠT ĐỘNG' };
-}
-
-/* ═══ THỐNG KÊ ═══ */
-function renderStats(keys) {
-  let active = 0, forever = 0, revoked = 0, expired = 0;
-  const nowSec = Math.floor(Date.now() / 1000);
-  keys.forEach(k => {
-    if (k.banned || k.revoked) { revoked++; return; }
-    if (k.forever) { forever++; active++; return; }
-    if (nowSec > Number(k.expiresAt || 0)) { expired++; return; }
-    active++;
-  });
-  $('statActive').textContent = active;
-  $('statForever').textContent = forever;
-  $('statRevoked').textContent = revoked;
-  $('statExpired').textContent = expired;
-  $('statTotal').textContent = keys.length;
-}
-
-/* ═══ DANH SÁCH KEY ĐANG HOẠT ĐỘNG ═══ */
-function renderActiveList(keys) {
-  const nowSec = Math.floor(Date.now() / 1000);
-  const activeKeys = keys.filter(k => {
-    if (k.banned || k.revoked) return false;
-    if (k.forever) return true;
-    return nowSec <= Number(k.expiresAt || 0);
-  });
+function renderActiveList(keys){
+  const nowSec = Math.floor(Date.now()/1000);
+  const activeKeys = keys.filter(k => { if(k.banned||k.revoked) return false; if(k.forever) return true; return nowSec <= Number(k.expiresAt||0); });
   $('activeCount').textContent = activeKeys.length;
-  if (!activeKeys.length) {
-    $('activeList').innerHTML = '<div class="active-empty">Chưa có key nào đang hoạt động</div>';
-    return;
-  }
+  if(!activeKeys.length){ $('activeList').innerHTML = '<div class="active-empty">Chưa có key nào đang hoạt động</div>'; return; }
   $('activeList').innerHTML = activeKeys.map(k => {
-    const exp = k.forever ? '∞' : new Date(k.expiresAt * 1000).toLocaleDateString('vi-VN');
-    const dur = fmtDuration(k);
-    return `<div class="active-item">
-      <div>
-        <div class="akey" onclick="copyKey('${k.key}')" title="Click để copy">${k.key}</div>
-        <div class="ameta">${dur} · ${k.devicesCount || 0}/${k.maxDevices || 1} TB · ${k.domain || '*'}</div>
-      </div>
-      <div class="ameta" style="text-align:right;min-width:60px">${exp}</div>
-    </div>`;
+    const exp = k.forever ? '∞' : new Date(k.expiresAt*1000).toLocaleDateString('vi-VN');
+    return '<div class="active-item"><div><div class="akey" onclick="copyKey(\''+k.key+'\')" title="Click để copy">'+k.key+'</div><div class="ameta">'+fmtDuration(k)+' · '+(k.devicesCount||0)+'/'+(k.maxDevices||1)+' TB · '+(k.domain||'*')+'</div></div><div class="ameta" style="text-align:right;min-width:60px">'+exp+'</div></div>';
   }).join('');
 }
-
-async function copyAllActive() {
-  const nowSec = Math.floor(Date.now() / 1000);
-  const activeKeys = allKeys.filter(k => {
-    if (k.banned || k.revoked) return false;
-    if (k.forever) return true;
-    return nowSec <= Number(k.expiresAt || 0);
-  });
-  if (!activeKeys.length) {
-    $('keyMsg').style.color = '#dc2626';
-    $('keyMsg').textContent = 'Không có key nào đang hoạt động';
-    return;
-  }
-  const text = activeKeys.map(k => k.key).join('\n');
-  try {
-    await navigator.clipboard.writeText(text);
-    $('keyMsg').style.color = '#15803d';
-    $('keyMsg').textContent = `📋 Đã copy ${activeKeys.length} key đang hoạt động`;
-  } catch (_) {
-    $('keyMsg').style.color = '#dc2626';
-    $('keyMsg').textContent = 'Không thể copy tự động';
-  }
+async function copyAllActive(){
+  const nowSec = Math.floor(Date.now()/1000);
+  const activeKeys = allKeys.filter(k => { if(k.banned||k.revoked) return false; if(k.forever) return true; return nowSec <= Number(k.expiresAt||0); });
+  if(!activeKeys.length){ $('keyMsg').style.color='#dc2626'; $('keyMsg').textContent='Không có key nào đang hoạt động'; return; }
+  try{ await navigator.clipboard.writeText(activeKeys.map(k=>k.key).join('\n')); $('keyMsg').style.color='#15803d'; $('keyMsg').textContent='📋 Đã copy '+activeKeys.length+' key đang hoạt động'; }catch(_){ $('keyMsg').style.color='#dc2626'; $('keyMsg').textContent='Không thể copy tự động'; }
 }
-
-/* ═══ BẢNG CHÍNH ═══ */
-function renderKeyRows(keys) {
+function renderKeyRows(keys){
   const filtered = filterKeys(keys);
-  $('searchCount').textContent = filtered.length + ' / ' + keys.length;
-  if (!filtered.length) {
-    $('keyRows').innerHTML = '<tr><td colspan="6" style="text-align:center;color:#666;padding:20px">' + (keys.length ? 'Không có key nào khớp tìm kiếm' : 'Chưa có key nào') + '</td></tr>';
-    return;
-  }
+  $('searchCount').textContent = filtered.length+' / '+keys.length;
+  if(!filtered.length){ $('keyRows').innerHTML = '<tr><td colspan="6" style="text-align:center;color:#666;padding:20px">'+(keys.length?'Không có key nào khớp tìm kiếm':'Chưa có key nào')+'</td></tr>'; return; }
   $('keyRows').innerHTML = filtered.map(k => {
     const st = getKeyStatus(k);
     const rowCls = k.banned ? 'banned' : (k.revoked ? 'revoked' : '');
-    return `<tr class="${rowCls}">
-      <td><b>${k.key}</b></td>
-      <td>${k.domain}</td>
-      <td>${fmtDuration(k)}</td>
-      <td>${k.devicesCount}/${k.maxDevices}</td>
-      <td><span class="badge ${st.cls}">${st.text}</span></td>
-      <td>
-        <div class="act-btns">
-          <button type="button" class="btn-sm btn-copy" onclick="copyKey('${k.key}')" title="Copy">📋</button>
-          ${k.revoked || k.banned ? '' : `<button type="button" class="btn-sm btn-extend" onclick="extendKey('${k.key}')">+1d</button>`}
-          ${k.revoked || k.banned ? '' : `<button type="button" class="btn-sm btn-reset" onclick="resetDevices('${k.key}')">Reset TB</button>`}
-          ${k.banned
-            ? `<button type="button" class="btn-sm btn-unban" onclick="unbanKey('${k.key}')">🔓 Unban</button>`
-            : (k.revoked
-                ? `<button type="button" class="btn-sm btn-unban" onclick="unrevokeKey('${k.key}')">🔓 Mở khóa</button>`
-                : `<button type="button" class="btn-sm btn-revoke" onclick="revokeKey('${k.key}')">🔒 Khóa</button>`
-              )
-          }
-          ${k.banned ? '' : `<button type="button" class="btn-sm btn-ban" onclick="banKey('${k.key}')" title="Ban vĩnh viễn">⛔ BAN</button>`}
-        </div>
-      </td>
-    </tr>`;
+    return '<tr class="'+rowCls+'"><td><b>'+k.key+'</b></td><td>'+k.domain+'</td><td>'+fmtDuration(k)+'</td><td>'+(k.devicesCount||0)+'/'+(k.maxDevices||1)+'</td><td><span class="badge '+st.cls+'">'+st.text+'</span></td><td><div class="act-btns"><button type="button" class="btn-sm btn-copy" onclick="copyKey(\''+k.key+'\')" title="Copy">📋</button>'+(k.revoked||k.banned?'':'<button type="button" class="btn-sm btn-extend" onclick="extendKey(\''+k.key+'\')">+1d</button><button type="button" class="btn-sm btn-reset" onclick="resetDevices(\''+k.key+'\')">Reset TB</button>')+(k.banned?'<button type="button" class="btn-sm btn-unban" onclick="unbanKey(\''+k.key+'\')">🔓 Unban</button>':(k.revoked?'<button type="button" class="btn-sm btn-unban" onclick="unrevokeKey(\''+k.key+'\')">🔓 Mở khóa</button>':'<button type="button" class="btn-sm btn-revoke" onclick="revokeKey(\''+k.key+'\')">🔒 Khóa</button>'))+(k.banned?'':'<button type="button" class="btn-sm btn-ban" onclick="banKey(\''+k.key+'\')" title="Ban vĩnh viễn">⛔ BAN</button>')+'</div></td></tr>';
   }).join('');
 }
-
-function filterKeys(keys) {
-  const q = ($('searchKeyInput').value || '').trim().toLowerCase();
+function filterKeys(keys){
+  const q = ($('searchKeyInput').value||'').trim().toLowerCase();
   return keys.filter(k => {
     const st = getKeyStatus(k);
-    // Status filter
-    if (currentStatusFilter !== 'all') {
-      const nowSec = Math.floor(Date.now() / 1000);
-      const isActive = !k.banned && !k.revoked && (k.forever || nowSec <= Number(k.expiresAt || 0));
+    if(currentStatusFilter !== 'all'){
+      const nowSec = Math.floor(Date.now()/1000);
+      const isActive = !k.banned && !k.revoked && (k.forever || nowSec <= Number(k.expiresAt||0));
       const isForever = !k.banned && !k.revoked && k.forever;
       const isRevoked = k.banned || k.revoked;
-      const isExpired = !k.banned && !k.revoked && !k.forever && nowSec > Number(k.expiresAt || 0);
-      if (currentStatusFilter === 'active' && !isActive) return false;
-      if (currentStatusFilter === 'forever' && !isForever) return false;
-      if (currentStatusFilter === 'revoked' && !isRevoked) return false;
-      if (currentStatusFilter === 'expired' && !isExpired) return false;
+      const isExpired = !k.banned && !k.revoked && !k.forever && nowSec > Number(k.expiresAt||0);
+      if(currentStatusFilter==='active' && !isActive) return false;
+      if(currentStatusFilter==='forever' && !isForever) return false;
+      if(currentStatusFilter==='revoked' && !isRevoked) return false;
+      if(currentStatusFilter==='expired' && !isExpired) return false;
     }
-    if (!q) return true;
-    const haystack = [
-      k.key, k.domain, st.text,
-      k.banned ? 'banned ban' : '',
-      k.revoked ? 'revoked locked' : '',
-      k.forever ? 'forever vinh vien' : '',
-      st.cls
-    ].join(' ').toLowerCase();
+    if(!q) return true;
+    const haystack = [k.key, k.domain, st.text, k.banned?'banned ban':'', k.revoked?'revoked locked':'', k.forever?'forever vinh vien':'', st.cls].join(' ').toLowerCase();
     return haystack.includes(q);
   });
 }
+function filterKeyTable(){ renderKeyRows(allKeys); }
+function setStatusFilter(f, btn){ currentStatusFilter = f; document.querySelectorAll('.filter-pills .pill').forEach(b=>b.classList.remove('active')); if(btn) btn.classList.add('active'); renderKeyRows(allKeys); }
+function clearSearch(){ $('searchKeyInput').value = ''; currentStatusFilter='all'; document.querySelectorAll('.filter-pills .pill').forEach(b=>b.classList.remove('active')); const allBtn = document.querySelector('.filter-pills .pill[data-filter="all"]'); if(allBtn) allBtn.classList.add('active'); renderKeyRows(allKeys); }
 
-function filterKeyTable() {
-  renderKeyRows(allKeys);
-}
-
-function setStatusFilter(f, btn) {
-  currentStatusFilter = f;
-  document.querySelectorAll('.filter-pills .pill').forEach(b => b.classList.remove('active'));
-  btn.classList.add('active');
-  renderKeyRows(allKeys);
-}
-
-function clearSearch() {
-  $('searchKeyInput').value = '';
-  currentStatusFilter = 'all';
-  document.querySelectorAll('.filter-pills .pill').forEach(b => b.classList.remove('active'));
-  const allBtn = document.querySelector('.filter-pills .pill[data-filter="all"]');
-  if (allBtn) allBtn.classList.add('active');
-  renderKeyRows(allKeys);
-}
-
-async function loadKeys() {
-  const res = await fetch('/api/admin/keys', {
-    headers: { 'Authorization': 'Bearer ' + adminToken }
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!data.success) return;
+async function loadKeys(){
+  const res = await fetch('/api/admin/keys', { headers:{'Authorization':'Bearer '+adminToken} });
+  const data = await res.json().catch(()=>({}));
+  if(!data.success) return;
   allKeys = data.keys || [];
-  renderStats(allKeys);
-  renderActiveList(allKeys);
-  renderKeyRows(allKeys);
+  renderStats(allKeys); renderActiveList(allKeys); renderKeyRows(allKeys);
 }
-
-async function copyKey(key) {
-  try {
-    await navigator.clipboard.writeText(key);
-    $('keyMsg').style.color = '#15803d';
-    $('keyMsg').textContent = '📋 Đã copy: ' + key;
-  } catch (_) {
-    $('keyMsg').style.color = '#dc2626';
-    $('keyMsg').textContent = 'Key: ' + key;
-  }
+async function copyKey(key){
+  try{ await navigator.clipboard.writeText(key); $('keyMsg').style.color='#15803d'; $('keyMsg').textContent='📋 Đã copy: '+key; }
+  catch(_){ $('keyMsg').style.color='#dc2626'; $('keyMsg').textContent='Key: '+key; }
 }
-
-async function extendKey(key) {
-  await fetch('/api/admin/keys/extend', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + adminToken },
-    body: JSON.stringify({ key, days: 1 })
-  });
-  $('keyMsg').style.color = '#15803d';
-  $('keyMsg').textContent = 'Đã gia hạn +1 ngày cho ' + key;
-  loadKeys();
+async function extendKey(key){
+  await fetch('/api/admin/keys/extend', { method:'POST', headers:{'Content-Type':'application/json','Authorization':'Bearer '+adminToken}, body: JSON.stringify({ key, days:1 }) });
+  $('keyMsg').style.color='#15803d'; $('keyMsg').textContent='Đã gia hạn +1 ngày cho '+key; loadKeys();
 }
-
-async function resetDevices(key) {
-  await fetch('/api/admin/keys/reset-devices', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + adminToken },
-    body: JSON.stringify({ key })
-  });
-  $('keyMsg').style.color = '#15803d';
-  $('keyMsg').textContent = 'Đã reset thiết bị cho ' + key;
-  loadKeys();
+async function resetDevices(key){
+  await fetch('/api/admin/keys/reset-devices', { method:'POST', headers:{'Content-Type':'application/json','Authorization':'Bearer '+adminToken}, body: JSON.stringify({ key }) });
+  $('keyMsg').style.color='#15803d'; $('keyMsg').textContent='Đã reset thiết bị cho '+key; loadKeys();
 }
-
-async function resetHistory() {
-  await fetch('/api/admin/history/reset', {
-    method: 'POST',
-    headers: { 'Authorization': 'Bearer ' + adminToken }
-  });
-  $('keyMsg').style.color = '#15803d';
-  $('keyMsg').textContent = 'Đã xóa lịch sử đối soát trên Worker.';
+async function resetHistory(){
+  await fetch('/api/admin/history/reset', { method:'POST', headers:{'Authorization':'Bearer '+adminToken} });
+  $('keyMsg').style.color='#15803d'; $('keyMsg').textContent='Đã xóa lịch sử đối soát trên Worker.';
 }
 </script>
 </body>
