@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Hệ Thống Tạo Key BCR</title>
+<title>Crack Cái Lồn Mẹ Mày À </title>
 <style>
   body{margin:0;background:#f4f1ea;font-family:system-ui,-apple-system,sans-serif;padding:24px;color:#0d0d0d}
   .box{max-width:1040px;margin:auto;background:#fff;border:3px solid #0d0d0d;box-shadow:8px 8px 0 #0d0d0d;padding:22px}
@@ -63,6 +63,53 @@
   tr.banned td{background:#fef2f2}
   tr.revoked td{opacity:0.6}
   #z-badge{position:fixed;bottom:6px;right:8px;font-size:11px;font-weight:900;font-family:'Segoe UI',system-ui,sans-serif;color:#0d0d0d;background:#ffde59;border:2px solid #0d0d0d;border-radius:50%;width:22px;height:22px;display:grid;place-items:center;box-shadow:2px 2px 0 #0d0d0d;z-index:99999;user-select:none;pointer-events:none;line-height:1}
+
+  /* PURGE */
+  .purge-bar{
+    background:#fee2e2;border:2px dashed #dc2626;
+    padding:10px 12px;margin-bottom:14px;
+    display:flex;align-items:center;justify-content:space-between;
+    gap:10px;flex-wrap:wrap;
+  }
+  .purge-info{font-size:11px;font-weight:800;color:#991b1b}
+  .purge-info b{color:#0d0d0d}
+  .btn-purge-all{
+    background:#dc2626;color:#fff;border:3px solid #0d0d0d;
+    padding:10px 16px;font-weight:900;font-size:13px;
+    box-shadow:4px 4px 0 #0d0d0d;cursor:pointer;
+    text-transform:uppercase;
+  }
+  .btn-purge-all:hover{background:#b91c1c}
+  .btn-purge-all:active{transform:translate(2px,2px);box-shadow:2px 2px 0 #0d0d0d}
+  .modal-mask{
+    position:fixed;inset:0;background:rgba(13,13,13,.75);
+    display:none;align-items:center;justify-content:center;
+    padding:16px;z-index:9999;
+  }
+  .modal-mask.open{display:flex}
+  .modal-card{
+    width:min(460px,100%);background:#fff;border:3px solid #dc2626;
+    box-shadow:8px 8px 0 #dc2626;padding:20px;
+  }
+  .modal-card h2{margin:0 0 10px;font-size:18px;color:#dc2626;text-transform:uppercase}
+  .modal-card p{margin:0 0 12px;font-size:13px;font-weight:700;line-height:1.5}
+  .modal-card .warn{
+    background:#fee2e2;border:2px solid #dc2626;padding:10px;
+    margin-bottom:12px;font-size:12px;font-weight:800;color:#991b1b;
+  }
+  .modal-card input{
+    width:100%;padding:10px;border:2px solid #dc2626;font-weight:900;
+    text-transform:uppercase;font-size:14px;margin-bottom:10px;
+    box-sizing:border-box;letter-spacing:1px;
+  }
+  .modal-card input:focus{outline:none;box-shadow:0 0 0 3px rgba(220,38,38,0.2)}
+  .modal-card label{font-size:12px;font-weight:800;display:flex;align-items:center;gap:6px;margin-bottom:10px;cursor:pointer}
+  .modal-card label input[type=checkbox]{width:auto;margin:0;padding:0}
+  .modal-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .modal-btns button{padding:10px;font-weight:900;text-transform:uppercase;cursor:pointer;border:2px solid #0d0d0d;box-shadow:2px 2px 0 #0d0d0d}
+  .modal-btns .btn-cancel{background:#fff}
+  .modal-btns .btn-confirm{background:#dc2626;color:#fff}
+  .modal-btns .btn-confirm:disabled{opacity:0.4;cursor:not-allowed}
 </style>
 </head>
 <body>
@@ -94,6 +141,13 @@
         <button type="button" class="search-clear" onclick="copyAllActive()" style="background:#dbeafe">📋 Copy tất cả</button>
       </div>
       <div class="active-list" id="activeList"><div class="active-empty">Chưa có key nào đang hoạt động</div></div>
+    </div>
+
+    <div class="purge-bar">
+      <div class="purge-info">
+        ⚠️ <b>VÙNG NGUY HIỂM:</b> Xoá vĩnh viễn tất cả key khỏi KV + RAM, đá tất cả người dùng ra ngoài
+      </div>
+      <button type="button" class="btn-purge-all" onclick="openPurgeModal()">🗑️ XOÁ TẤT CẢ KEY</button>
     </div>
 
     <div class="row">
@@ -137,7 +191,28 @@
       <thead><tr><th>Key</th><th>Tên miền</th><th>Thời hạn</th><th>Thiết bị</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
       <tbody id="keyRows"></tbody>
     </table>
-    <div class="ver">v23 · Zeuss Admin · Security Fix</div>
+    <div class="ver">v25 · Zeuss Admin · +PurgeAll</div>
+  </div>
+</div>
+
+<div class="modal-mask" id="purgeModal">
+  <div class="modal-card">
+    <h2>⚠️ XOÁ TẤT CẢ KEY</h2>
+    <p>Bạn sắp xoá <b>vĩnh viễn</b> tất cả key khỏi KV và RAM. <b>Không thể hoàn tác!</b></p>
+    <div class="warn">
+      🚨 Tất cả người dùng đang hoạt động sẽ bị <b>đá ra ngoài ngay lập tức</b>.<br>
+      🚨 Toàn bộ token đã cấp sẽ <b>bị vô hiệu</b>.<br>
+      🚨 Không có cách nào khôi phục.<br><br>
+      Gõ <b>PURGE-ALL</b> vào ô dưới để xác nhận.
+    </div>
+    <label>
+      <input type="checkbox" id="keepForeverCheck"> Giữ lại key vĩnh viễn (không xoá)
+    </label>
+    <input id="purgeConfirmInput" type="text" placeholder="Gõ PURGE-ALL để xác nhận" autocomplete="off" oninput="checkPurgeInput()">
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closePurgeModal()">❌ HUỶ</button>
+      <button class="btn-confirm" id="purgeConfirmBtn" onclick="executePurge()" disabled>🗑️ XOÁ HẾT</button>
+    </div>
   </div>
 </div>
 
@@ -205,6 +280,56 @@ async function unbanKey(key){
   const k = allKeys.find(x=>x.key===key); if(k) k.banned = false;
   $('keyMsg').style.color='#15803d'; $('keyMsg').textContent='🔓 Đã bỏ BAN key '+key; loadKeys();
 }
+
+function openPurgeModal(){
+  $('purgeConfirmInput').value = '';
+  $('keepForeverCheck').checked = false;
+  $('purgeConfirmBtn').disabled = true;
+  $('purgeModal').classList.add('open');
+  setTimeout(() => $('purgeConfirmInput').focus(), 100);
+}
+function closePurgeModal(){
+  $('purgeModal').classList.remove('open');
+  $('purgeConfirmInput').value = '';
+  $('purgeConfirmBtn').disabled = true;
+}
+function checkPurgeInput(){
+  const v = ($('purgeConfirmInput').value || '').trim().toUpperCase();
+  $('purgeConfirmBtn').disabled = (v !== 'PURGE-ALL');
+}
+async function executePurge(){
+  const confirmWord = ($('purgeConfirmInput').value || '').trim().toUpperCase();
+  if(confirmWord !== 'PURGE-ALL'){
+    alert('Vui lòng gõ chính xác PURGE-ALL để xác nhận');
+    return;
+  }
+  const keepForever = $('keepForeverCheck').checked;
+  if(!confirm('⚠️ XÁC NHẬN LẦN CUỐI: Xoá vĩnh viễn TẤT CẢ key'+(keepForever?' (trừ key vĩnh viễn)':'')+'?\n\nHành động này KHÔNG THỂ hoàn tác!')) return;
+  $('purgeConfirmBtn').disabled = true;
+  $('purgeConfirmBtn').textContent = '⏳ Đang xoá...';
+  try {
+    const res = await fetch('/api/admin/keys/purge', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + adminToken },
+      body: JSON.stringify({ confirm: confirmWord, keepForever: keepForever })
+    });
+    const data = await res.json().catch(()=>({}));
+    if(!res.ok || !data.success){
+      alert(data.error || 'Lỗi xoá key');
+      $('purgeConfirmBtn').disabled = false;
+      $('purgeConfirmBtn').textContent = '🗑️ XOÁ HẾT';
+      return;
+    }
+    alert('✅ Đã xoá '+(data.deletedFromKv||0)+' key khỏi KV + '+(data.deletedFromRam||0)+' khỏi RAM'+(keepForever?'\n🛡️ Giữ lại '+(data.keptKv||0)+' key vĩnh viễn':''));
+    closePurgeModal();
+    loadKeys();
+  } catch (e) {
+    alert('Lỗi kết nối: ' + (e.message || 'không rõ'));
+    $('purgeConfirmBtn').disabled = false;
+    $('purgeConfirmBtn').textContent = '🗑️ XOÁ HẾT';
+  }
+}
+
 function fmtDuration(k){ if(k.forever) return 'Vĩnh viễn'; if(k.durationHours && k.durationHours < 24) return k.durationHours+' giờ'; if(k.durationDays) return k.durationDays+' ngày'; return '-'; }
 function fmtExpires(k){ if(k.forever) return 'Vĩnh viễn'; return new Date(k.expiresAt*1000).toLocaleString('vi-VN'); }
 function getKeyStatus(k){
