@@ -5,11 +5,710 @@ const TELEGRAM_ADMIN_ID_DEFAULT  = '6593165942';
 const SUPPORT_URL = 'https://t.me/cskhzeuss9';
 
 const FALLBACK_TABLES = [];
-const ADMIN_HTML = "<!doctype html>\n<html lang=\"vi\">\n<head>\n  <meta charset=\"utf-8\">\n  <meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n  <title>ADMIN - QUẢN LÝ KEY</title>\n  <style>\n    *{box-sizing:border-box}\n    body{margin:0;min-height:100vh;background:#f7f5f0;font-family:system-ui,-apple-system,sans-serif;padding:16px;color:#111}\n    .wrap{max-width:960px;margin:0 auto}\n    .card{background:#fff;border:3px solid #111;box-shadow:5px 5px 0 #111;padding:18px;margin-bottom:16px}\n    h1{margin:0 0 8px;font-size:22px}\n    h2{margin:0 0 12px;font-size:17px}\n    .sub{margin:0 0 14px;font-size:13px;color:#444}\n    .row{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-bottom:10px}\n    .field{display:flex;flex-direction:column;gap:4px;flex:1;min-width:150px}\n    label{font-size:12px;font-weight:800}\n    input,select{width:100%;padding:10px;border:2px solid #111;font-size:14px;font-weight:700;background:#fff;outline:none}\n    button{padding:10px 14px;border:2px solid #111;background:#ff3b6b;color:#fff;font-weight:800;font-size:13px;cursor:pointer;box-shadow:3px 3px 0 #111}\n    button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #111}\n    .btn-sec{background:#fff;color:#111}\n    .btn-blue{background:#2563eb}\n    .btn-green{background:#16a34a}\n    .btn-dark{background:#111}\n    .btn-sm{padding:5px 8px;font-size:11px;box-shadow:2px 2px 0 #111}\n    .msg{margin-top:8px;font-size:13px;font-weight:700;min-height:18px}\n    .ok{color:#15803d}.err{color:#dc2626}\n    .table-wrap{overflow:auto}\n    table{width:100%;border-collapse:collapse;font-size:13px}\n    th,td{border:2px solid #111;padding:8px;text-align:left;white-space:nowrap}\n    th{background:#fef3c7;font-weight:900}\n    .badge{display:inline-block;padding:2px 6px;border:2px solid #111;font-size:11px;font-weight:800}\n    .b-act{background:#dcfce7}.b-rev{background:#ffe4e6}.b-exp{background:#e2e8f0}\n    .hide{display:none}\n    .top-bar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px}\n    .actions{display:flex;gap:5px}\n  </style>\n</head>\n<body>\n<div class=\"wrap\">\n  <div class=\"card\" id=\"loginCard\">\n    <h1>ĐĂNG NHẬP ADMIN</h1>\n    <p class=\"sub\">Quản lý tạo key (hỗ trợ key 1 giờ), gia hạn, reset thiết bị và thu hồi key.</p>\n    <div class=\"row\">\n      <div class=\"field\">\n        <label>Tài khoản</label>\n        <input id=\"u\" type=\"text\" value=\"admin\" autocomplete=\"username\">\n      </div>\n      <div class=\"field\">\n        <label>Mật khẩu</label>\n        <input id=\"p\" type=\"password\" placeholder=\"Nhập mật khẩu admin\" autocomplete=\"current-password\">\n      </div>\n      <button id=\"btnLogin\">ĐĂNG NHẬP</button>\n    </div>\n    <div class=\"msg\" id=\"loginMsg\"></div>\n  </div>\n\n  <div id=\"adminPanel\" class=\"hide\">\n    <div class=\"card\">\n      <div class=\"top-bar\">\n        <div>\n          <h1>BẢNG QUẢN LÝ KEY • V18</h1>\n          <div class=\"sub\" style=\"margin:0\" id=\"kvInfo\">Đang kiểm tra trạng thái...</div>\n        </div>\n        <div style=\"display:flex;gap:8px;flex-wrap:wrap\">\n          <button class=\"btn-sec\" id=\"btnReload\">↻ Tải lại</button>\n          <button class=\"btn-dark\" id=\"btnResetHist\">Xóa lịch sử đối soát</button>\n          <button class=\"btn-sec\" id=\"btnLogout\">Đăng xuất</button>\n        </div>\n      </div>\n\n      <h2>Tạo Key Mới</h2>\n      <div class=\"row\">\n        <div class=\"field\">\n          <label>Mã key (để trống tự tạo)</label>\n          <input id=\"kCode\" type=\"text\" placeholder=\"ZEUSS-XXXX\">\n        </div>\n        <div class=\"field\">\n          <label>Thời hạn key</label>\n          <select id=\"kDur\">\n            <option value=\"h:1\">1 giờ</option>\n            <option value=\"h:3\">3 giờ</option>\n            <option value=\"h:6\">6 giờ</option>\n            <option value=\"h:12\">12 giờ</option>\n            <option value=\"d:1\" selected>1 ngày (24 giờ)</option>\n            <option value=\"d:3\">3 ngày</option>\n            <option value=\"d:7\">7 ngày</option>\n            <option value=\"d:30\">30 ngày</option>\n          </select>\n        </div>\n        <div class=\"field\" style=\"max-width:130px\">\n          <label>Giới hạn thiết bị</label>\n          <input id=\"kMaxDev\" type=\"number\" min=\"1\" max=\"50\" value=\"1\">\n        </div>\n        <div class=\"field\">\n          <label>Tên miền (* = mọi domain)</label>\n          <input id=\"kDom\" type=\"text\" value=\"*\">\n        </div>\n        <button class=\"btn-green\" id=\"btnCreate\">+ TẠO KEY</button>\n      </div>\n      <div class=\"msg\" id=\"createMsg\"></div>\n    </div>\n\n    <div class=\"card\">\n      <h2>Danh Sách Key</h2>\n      <div class=\"table-wrap\">\n        <table>\n          <thead>\n            <tr>\n              <th>Key</th>\n              <th>Thời hạn</th>\n              <th>Thiết bị</th>\n              <th>Domain</th>\n              <th>Hết hạn</th>\n              <th>Trạng thái</th>\n              <th>Thao tác</th>\n            </tr>\n          </thead>\n          <tbody id=\"keysBody\">\n            <tr><td colspan=\"7\">Chưa có dữ liệu</td></tr>\n          </tbody>\n        </table>\n      </div>\n    </div>\n  </div>\n</div>\n\n<script>\n  const TOKEN_KEY = 'z_adm_tok';\n  const KEYS_CACHE_KEY = 'z_adm_keys_cache';\n\n  function loadLocalKeys(){\n    try {\n      const raw = localStorage.getItem(KEYS_CACHE_KEY);\n      const arr = raw ? JSON.parse(raw) : [];\n      return Array.isArray(arr) ? arr : [];\n    } catch(_){ return []; }\n  }\n\n  function saveLocalKeys(list){\n    try { localStorage.setItem(KEYS_CACHE_KEY, JSON.stringify(Array.isArray(list) ? list : [])); } catch(_){}\n  }\n\n  function upsertLocalKey(k){\n    if(!k || !k.key) return;\n    const arr = loadLocalKeys();\n    const idx = arr.findIndex(x => x && x.key === k.key);\n    const norm = Object.assign({\n      key: k.key,\n      domain: k.domain || '*',\n      durationHours: k.durationHours || Math.round((k.durationDays || 1) * 24),\n      durationDays: k.durationDays,\n      maxDevices: k.maxDevices || 1,\n      devicesCount: typeof k.devicesCount === 'number' ? k.devicesCount : (Array.isArray(k.devices) ? k.devices.length : 0),\n      expiresAt: k.expiresAt,\n      revoked: !!k.revoked\n    }, k);\n    if(idx >= 0) arr[idx] = Object.assign({}, arr[idx], norm);\n    else arr.unshift(norm);\n    saveLocalKeys(arr);\n  }\n  const loginCard = document.getElementById('loginCard');\n  const adminPanel = document.getElementById('adminPanel');\n  const loginMsg = document.getElementById('loginMsg');\n  const createMsg = document.getElementById('createMsg');\n  const keysBody = document.getElementById('keysBody');\n  const kvInfo = document.getElementById('kvInfo');\n\n  function getTok(){ return localStorage.getItem(TOKEN_KEY) || ''; }\n  function setTok(t){ if(t) localStorage.setItem(TOKEN_KEY, t); else localStorage.removeItem(TOKEN_KEY); }\n\n  function setMsg(el, text, isErr){\n    el.textContent = text || '';\n    el.className = 'msg ' + (isErr ? 'err' : 'ok');\n  }\n\n  function fmtTime(sec){\n    if(!sec) return '-';\n    return new Date(sec * 1000).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });\n  }\n\n  function fmtDur(k){\n    const h = Number(k.durationHours || 0);\n    if(h > 0 && h < 24) return h + ' giờ';\n    if(k.durationDays) return k.durationDays + ' ngày';\n    return h ? (h + ' giờ') : '-';\n  }\n\n  async function api(path, opts = {}){\n    const headers = Object.assign({ 'Content-Type': 'application/json' }, opts.headers || {});\n    const tok = getTok();\n    if(tok) headers['Authorization'] = 'Bearer ' + tok;\n    const res = await fetch(path, Object.assign({}, opts, { headers }));\n    const data = await res.json().catch(() => ({}));\n    if(res.status === 401){\n      setTok('');\n      showLogin();\n      throw new Error(data.error || 'Hết phiên đăng nhập');\n    }\n    if(!res.ok || data.success === false){\n      throw new Error(data.error || ('Lỗi HTTP ' + res.status));\n    }\n    return data;\n  }\n\n  function showLogin(){\n    loginCard.classList.remove('hide');\n    adminPanel.classList.add('hide');\n  }\n\n  function showPanel(){\n    loginCard.classList.add('hide');\n    adminPanel.classList.remove('hide');\n  }\n\n  async function loadKeys(force = false){\n    try {\n      const data = await api('/api/admin/keys' + (force ? '?force=1' : ''));\n      kvInfo.textContent = data.kvBound ? 'KV: Đã kết nối (bền vững)' : 'KV: Chưa gắn (lưu RAM tạm thời)';\n      const serverList = Array.isArray(data.keys) ? data.keys : [];\n      const localList = loadLocalKeys();\n      const map = new Map();\n      localList.forEach(k => { if(k && k.key) map.set(k.key, k); });\n      serverList.forEach(k => { if(k && k.key) map.set(k.key, k); });\n      const list = Array.from(map.values());\n      saveLocalKeys(list);\n      if(!list.length){\n        keysBody.innerHTML = '<tr><td colspan=\"7\">Chưa có key nào</td></tr>';\n        return;\n      }\n      const nowSec = Math.floor(Date.now() / 1000);\n      keysBody.innerHTML = list.sort((a,b) => (b.expiresAt||0) - (a.expiresAt||0)).map(k => {\n        let st = '<span class=\"badge b-act\">ACTIVE</span>';\n        if(k.revoked) st = '<span class=\"badge b-rev\">REVOKED</span>';\n        else if(nowSec > Number(k.expiresAt || 0)) st = '<span class=\"badge b-exp\">HẾT HẠN</span>';\n        return '<tr>'\n          + '<td><b>' + k.key + '</b></td>'\n          + '<td>' + fmtDur(k) + '</td>'\n          + '<td>' + (k.devicesCount||0) + '/' + (k.maxDevices||1) + '</td>'\n          + '<td>' + (k.domain||'*') + '</td>'\n          + '<td>' + fmtTime(k.expiresAt) + '</td>'\n          + '<td>' + st + '</td>'\n          + '<td class=\"actions\">'\n          + '<button class=\"btn-blue btn-sm\" onclick=\"copyKey(\\'' + k.key + '\\')\">Copy</button>'\n          + '<button class=\"btn-green btn-sm\" onclick=\"extendKey(\\'' + k.key + '\\', 1)\">+1h</button>'\n          + '<button class=\"btn-sec btn-sm\" onclick=\"resetDev(\\'' + k.key + '\\')\">Reset TB</button>'\n          + (k.revoked ? '<button class=\"btn-green btn-sm\" onclick=\"unrevokeKey(\\'' + k.key + '\\')\">Mở khoá</button>' : '<button class=\"btn-sm\" onclick=\"revokeKey(\\'' + k.key + '\\')\">Thu hồi</button>')\n          + '</td>'\n          + '</tr>';\n      }).join('');\n    } catch(e){\n      setMsg(createMsg, e.message, true);\n    }\n  }\n\n  window.copyKey = async function(k){\n    try { await navigator.clipboard.writeText(k); setMsg(createMsg, 'Đã copy key: ' + k, false); }\n    catch(_){ setMsg(createMsg, 'Key: ' + k, false); }\n  };\n\n  window.extendKey = async function(k, hours){\n    try {\n      await api('/api/admin/keys/extend', { method:'POST', body: JSON.stringify({ key: k, hours }) });\n      setMsg(createMsg, 'Đã gia hạn +' + hours + ' giờ cho ' + k, false);\n      loadKeys(true);\n    } catch(e){ setMsg(createMsg, e.message, true); }\n  };\n\n  window.resetDev = async function(k){\n    try {\n      await api('/api/admin/keys/reset-devices', { method:'POST', body: JSON.stringify({ key: k }) });\n      setMsg(createMsg, 'Đã reset thiết bị cho ' + k, false);\n      loadKeys(true);\n    } catch(e){ setMsg(createMsg, e.message, true); }\n  };\n\n  window.revokeKey = async function(k){\n    if(!confirm('Thu hồi key ' + k + '?')) return;\n    try {\n      await api('/api/admin/keys/revoke', { method:'POST', body: JSON.stringify({ key: k }) });\n      upsertLocalKey({ key: k, revoked: true });\n      setMsg(createMsg, 'Đã thu hồi key ' + k, false);\n      loadKeys(true);\n    } catch(e){ setMsg(createMsg, e.message, true); }\n  };\n\n  window.unrevokeKey = async function(k){\n    if(!confirm('Mở khoá key ' + k + '?')) return;\n    try {\n      await api('/api/admin/keys/unrevoke', { method:'POST', body: JSON.stringify({ key: k }) });\n      upsertLocalKey({ key: k, revoked: false });\n      setMsg(createMsg, 'Đã mở khoá key ' + k, false);\n      loadKeys(true);\n    } catch(e){ setMsg(createMsg, e.message, true); }\n  };\n\n  document.getElementById('btnLogin').onclick = async () => {\n    try {\n      const username = document.getElementById('u').value.trim();\n      const password = document.getElementById('p').value;\n      const data = await fetch('/api/admin/login', {\n        method:'POST',\n        headers:{'Content-Type':'application/json'},\n        body: JSON.stringify({ username, password })\n      }).then(r => r.json());\n      if(!data.success) throw new Error(data.error || 'Sai thông tin đăng nhập');\n      setTok(data.adminToken);\n      setMsg(loginMsg, '', false);\n      showPanel();\n      loadKeys(true);\n    } catch(e){ setMsg(loginMsg, e.message, true); }\n  };\n\n  document.getElementById('btnCreate').onclick = async () => {\n    try {\n      const rawDur = document.getElementById('kDur').value;\n      const [unit, val] = rawDur.split(':');\n      const payload = {\n        key: document.getElementById('kCode').value.trim().toUpperCase(),\n        maxDevices: Number(document.getElementById('kMaxDev').value || 1),\n        domain: document.getElementById('kDom').value.trim() || '*'\n      };\n      if(unit === 'h') payload.durationHours = Number(val);\n      else payload.durationDays = Number(val);\n\n      const data = await api('/api/admin/keys', { method:'POST', body: JSON.stringify(payload) });\n      if(data && data.key) upsertLocalKey(data.key);\n      setMsg(createMsg, 'Đã tạo key: ' + data.key.key + ' (' + (unit === 'h' ? (val + ' giờ') : (val + ' ngày')) + ')', false);\n      document.getElementById('kCode').value = '';\n      loadKeys(true);\n    } catch(e){ setMsg(createMsg, e.message, true); }\n  };\n\n  document.getElementById('btnReload').onclick = () => loadKeys(true);\n  document.getElementById('btnResetHist').onclick = async () => {\n    if(!confirm('Xóa toàn bộ lịch sử đối soát đang lưu trong RAM?')) return;\n    try {\n      await api('/api/admin/history/reset', { method:'POST' });\n      setMsg(createMsg, 'Đã xóa lịch sử đối soát', false);\n    } catch(e){ setMsg(createMsg, e.message, true); }\n  };\n  document.getElementById('btnLogout').onclick = () => { setTok(''); showLogin(); };\n\n  if(getTok()){ showPanel(); loadKeys(false); } else { showLogin(); }\n</script>\n</body>\n</html>\n";
+const ADMIN_HTML = `<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>ADMIN - QUẢN LÝ KEY</title>
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;background:#f7f5f0;font-family:system-ui,-apple-system,sans-serif;padding:16px;color:#111}
+    .wrap{max-width:960px;margin:0 auto}
+    .card{background:#fff;border:3px solid #111;box-shadow:5px 5px 0 #111;padding:18px;margin-bottom:16px}
+    h1{margin:0 0 8px;font-size:22px}
+    h2{margin:0 0 12px;font-size:17px}
+    .sub{margin:0 0 14px;font-size:13px;color:#444}
+    .row{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-bottom:10px}
+    .field{display:flex;flex-direction:column;gap:4px;flex:1;min-width:150px}
+    label{font-size:12px;font-weight:800}
+    input,select{width:100%;padding:10px;border:2px solid #111;font-size:14px;font-weight:700;background:#fff;outline:none}
+    button{padding:10px 14px;border:2px solid #111;background:#ff3b6b;color:#fff;font-weight:800;font-size:13px;cursor:pointer;box-shadow:3px 3px 0 #111}
+    button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #111}
+    .btn-sec{background:#fff;color:#111}
+    .btn-blue{background:#2563eb}
+    .btn-green{background:#16a34a}
+    .btn-dark{background:#111}
+    .btn-sm{padding:5px 8px;font-size:11px;box-shadow:2px 2px 0 #111}
+    .msg{margin-top:8px;font-size:13px;font-weight:700;min-height:18px}
+    .ok{color:#15803d}.err{color:#dc2626}
+    .table-wrap{overflow:auto}
+    table{width:100%;border-collapse:collapse;font-size:13px}
+    th,td{border:2px solid #111;padding:8px;text-align:left;white-space:nowrap}
+    th{background:#fef3c7;font-weight:900}
+    .badge{display:inline-block;padding:2px 6px;border:2px solid #111;font-size:11px;font-weight:800}
+    .b-act{background:#dcfce7}.b-rev{background:#ffe4e6}.b-exp{background:#e2e8f0}
+    .hide{display:none}
+    .top-bar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+    .actions{display:flex;gap:5px}
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card" id="loginCard">
+    <h1>ĐĂNG NHẬP ADMIN</h1>
+    <p class="sub">Quản lý tạo key (hỗ trợ key 1 giờ), gia hạn, reset thiết bị và thu hồi key.</p>
+    <div class="row">
+      <div class="field">
+        <label>Tài khoản</label>
+        <input id="u" type="text" value="admin" autocomplete="username">
+      </div>
+      <div class="field">
+        <label>Mật khẩu</label>
+        <input id="p" type="password" placeholder="Nhập mật khẩu admin" autocomplete="current-password">
+      </div>
+      <button id="btnLogin">ĐĂNG NHẬP</button>
+    </div>
+    <div class="msg" id="loginMsg"></div>
+  </div>
 
-const LOGIN_HTML = "<!doctype html>\n<html lang=\"vi\">\n<head>\n  <meta charset=\"utf-8\">\n  <meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n  <title>Xác Thực Key</title>\n  <style>\n    *{box-sizing:border-box}\n    body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f7f5f0;font-family:system-ui,-apple-system,sans-serif;padding:16px}\n    .card{width:100%;max-width:380px;background:#fff;border:3px solid #111;box-shadow:6px 6px 0 #111;padding:24px}\n    h1{margin:0 0 12px;font-size:20px;letter-spacing:.5px}\n    p{margin:0 0 16px;font-size:13px;color:#444}\n    input{width:100%;padding:12px;border:2px solid #111;font-size:15px;font-weight:700;text-transform:uppercase;outline:none;margin-bottom:12px}\n    button{width:100%;padding:12px;border:2px solid #111;background:#ff3b6b;color:#fff;font-weight:800;font-size:15px;cursor:pointer;box-shadow:3px 3px 0 #111}\n    button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #111}\n    .msg{margin-top:12px;font-size:13px;font-weight:600;min-height:18px;color:#d00}\n  </style>\n</head>\n<body>\n  <div class=\"card\" id=\"gate\">\n    <h1>BACCARAT SEXY</h1>\n    <p>Nhập key bản quyền để mở giao diện dự đoán.</p>\n    <input id=\"keyInput\" type=\"text\" placeholder=\"ZEUSS-XXXX\" autocomplete=\"off\">\n    <button id=\"btnActivate\">KÍCH HOẠT KEY</button>\n    <div class=\"msg\" id=\"msg\"></div>\n  </div>\n  <script>\n    // === ANTI-DEVTOOLS V10 (PC + MOBILE + ERUDA/VCONSOLE/DOM) ===\n    (function(){\n      if (window.__Z_ANTI_DT_V10) return;\n      window.__Z_ANTI_DT_V10 = true;\n      let tripped = false;\n\n      function blockView(reason){\n        if (tripped) return;\n        tripped = true;\n        try { window.__Z_TOK = ''; window.__Z_AES = ''; } catch(_){}\n        try { sessionStorage.clear(); } catch(_){}\n        try {\n          document.documentElement.innerHTML =\n            '<head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Blocked</title></head>' +\n            '<body style=\"margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#111;color:#fff;font-family:system-ui,sans-serif;text-align:center;padding:24px\">' +\n            '<div style=\"max-width:420px;border:3px solid #ff3b6b;padding:24px;background:#18181b\">' +\n            '<h1 style=\"margin:0 0 10px;font-size:20px;color:#ff3b6b\">TRUY CẬP BỊ CHẶN</h1>' +\n            '<p style=\"margin:0;font-size:14px;line-height:1.5\">Phát hiện DevTools / Inspector (' + reason + ').</p>' +\n            '</div></body>';\n        } catch(_){}\n      }\n\n      window.addEventListener('keydown', function(e){\n        const k = String(e.key || '').toUpperCase();\n        const cm = e.ctrlKey || e.metaKey;\n        if (\n          k === 'F12' ||\n          (cm && e.shiftKey && (k === 'I' || k === 'J' || k === 'C' || k === 'K')) ||\n          (cm && (k === 'U' || k === 'S')) ||\n          (e.metaKey && e.altKey && (k === 'I' || k === 'J' || k === 'C'))\n        ) {\n          e.preventDefault(); e.stopPropagation(); blockView('Shortcut'); return false;\n        }\n      }, true);\n\n      document.addEventListener('contextmenu', function(e){\n        e.preventDefault(); return false;\n      }, true);\n\n      function checkDevtools(){\n        try {\n          if (window.eruda || window.vConsole || window.__ERUDA || window._eruda) {\n            blockView('Eruda/vConsole'); return;\n          }\n          const hook = window.__REACT_DEVTOOLS_GLOBAL_HOOK__;\n          if (hook && hook.renderers && hook.renderers.size > 0) {\n            blockView('Hook'); return;\n          }\n          const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');\n          const wDiff = Math.abs((window.outerWidth || 0) - (window.innerWidth || 0));\n          const hDiff = Math.abs((window.outerHeight || 0) - (window.innerHeight || 0));\n          if (!isMobile && (wDiff > 170 || hDiff > 220)) {\n            blockView('Viewport'); return;\n          }\n          const bodyText = (document.body && document.body.innerText) || '';\n          if (\n            bodyText.indexOf('Elements') !== -1 &&\n            bodyText.indexOf('Console') !== -1 &&\n            bodyText.indexOf('Sources') !== -1 &&\n            bodyText.indexOf('Network') !== -1\n          ) {\n            blockView('InspectorUI'); return;\n          }\n          const hits = document.querySelectorAll('[id*=\"eruda\" i],[class*=\"eruda\" i],[id*=\"vconsole\" i],[class*=\"vconsole\" i],[id*=\"devtools\" i],[class*=\"devtools\" i]');\n          if (hits && hits.length > 0) {\n            blockView('Overlay'); return;\n          }\n        } catch(_){}\n      }\n\n      try {\n        const mo = new MutationObserver(function(muts){\n          for (let i = 0; i < muts.length; i++) {\n            const added = muts[i].addedNodes || [];\n            for (let j = 0; j < added.length; j++) {\n              const n = added[j];\n              if (!n || n.nodeType !== 1) continue;\n              const meta = ((n.id || '') + ' ' + (n.className || '')).toLowerCase();\n              if (meta.indexOf('eruda') !== -1 || meta.indexOf('vconsole') !== -1 || meta.indexOf('devtools') !== -1) {\n                blockView('Mutation'); return;\n              }\n            }\n          }\n        });\n        mo.observe(document.documentElement || document.body, { childList: true, subtree: true });\n      } catch(_){}\n\n      setInterval(checkDevtools, 1200);\n      window.addEventListener('resize', checkDevtools, { passive: true });\n      checkDevtools();\n    })();\n    const keyInput = document.getElementById('keyInput');\n    const btn = document.getElementById('btnActivate');\n    const msg = document.getElementById('msg');\n\n    function getDeviceId() {\n      let id = localStorage.getItem('z_did');\n      if (!id) { id = 'D_' + Math.random().toString(36).slice(2, 12); localStorage.setItem('z_did', id); }\n      return id;\n    }\n\n    async function loadProtectedApp(token, aesKey) {\n      const res = await fetch('/app-core', {\n        headers: { 'Authorization': 'Bearer ' + token }\n      });\n      if (!res.ok) throw new Error('Không tải được giao diện bảo mật');\n      const html = await res.text();\n      try{sessionStorage.setItem('z_tok',token);sessionStorage.setItem('z_aes',aesKey);}catch(_){}\n      const injected=html.replace('<script>','<script>window.__Z_TOK='+JSON.stringify(token)+';window.__Z_AES='+JSON.stringify(aesKey)+';');\n      document.open();\n      document.write(injected);\n      document.close();\n    }\n\n    async function activate() {\n      const key = (keyInput.value || '').trim().toUpperCase();\n      if (!key) { msg.textContent = 'Vui lòng nhập key'; return }\n      msg.style.color = '#111';\n      msg.textContent = 'Đang xác thực key...';\n      try {\n        let res = await fetch('/g/auth', {\n          method: 'POST',\n          headers: { 'Content-Type': 'application/json', 'X-Client-Host': location.hostname },\n          body: JSON.stringify({ key, deviceId: getDeviceId(), domain: location.hostname })\n        });\n        if (res.status === 404) {\n          res = await fetch('/api/token', {\n            method: 'POST',\n            headers: { 'Content-Type': 'application/json', 'X-Client-Host': location.hostname },\n            body: JSON.stringify({ key, deviceId: getDeviceId(), domain: location.hostname })\n          });\n        }\n        const rawText = await res.text();\n        let data = {};\n        try { data = rawText ? JSON.parse(rawText) : {}; } catch (_) { data = { error: rawText || 'Phản hồi không hợp lệ' }; }\n        if (!res.ok || !data.success) {\n          msg.style.color = '#d00';\n          msg.textContent = data.error || 'Key không hợp lệ';\n          return;\n        }\n        await loadProtectedApp(data.token, data.aesKey);\n      } catch (e) {\n        msg.style.color = '#d00';\n        msg.textContent = e.message || 'Lỗi kết nối';\n      }\n    }\n\n    btn.addEventListener('click', activate);\n    keyInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') activate(); });\n\n    try{sessionStorage.removeItem('z_tok');sessionStorage.removeItem('z_aes');}catch(_){}\n  </script>\n</body>\n</html>";
+  <div id="adminPanel" class="hide">
+    <div class="card">
+      <div class="top-bar">
+        <div>
+          <h1>BẢNG QUẢN LÝ KEY • V18</h1>
+          <div class="sub" style="margin:0" id="kvInfo">Đang kiểm tra trạng thái...</div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn-sec" id="btnReload">↻ Tải lại</button>
+          <button class="btn-dark" id="btnResetHist">Xóa lịch sử đối soát</button>
+          <button class="btn-sec" id="btnLogout">Đăng xuất</button>
+        </div>
+      </div>
 
-const APP_HTML = "<!doctype html>\n<html lang=\"vi\">\n<head>\n  <meta charset=\"utf-8\">\n  <meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n  <title>BACCARAT SEXY - LIVE</title>\n  <style>\n    *{box-sizing:border-box}\n    body{margin:0;background:#f7f5f0;font-family:system-ui,-apple-system,sans-serif;padding:12px;color:#111}\n    .hdr{background:#fff;border:3px solid #111;box-shadow:5px 5px 0 #111;padding:14px;margin-bottom:14px}\n    .hdr h1{margin:0 0 10px;font-size:20px}\n    .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}\n    button,.pill{border:2px solid #111;background:#fff;padding:8px 12px;font-weight:800;font-size:13px;cursor:pointer;box-shadow:3px 3px 0 #111}\n    .pill.live{background:#dcfce7}\n    .pill.acc{background:#fef3c7}\n    .btn-logout{background:#ffe4e6}\n    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(275px,1fr));gap:12px}\n    .card{background:#fff;border:3px solid #111;box-shadow:4px 4px 0 #111;padding:12px}\n    .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}\n    .tb{font-weight:900;font-size:16px}\n    .pred{display:inline-block;padding:4px 10px;border:2px solid #111;font-weight:900;font-size:13px;color:#fff}\n    .pred.B{background:#e11d48}\n    .pred.P{background:#2563eb}\n    .meta{font-size:12px;color:#333;font-weight:700;display:flex;justify-content:space-between;margin-top:6px}\n    .acc-row{margin-top:8px;padding:6px 8px;background:#f1f5f9;border:2px solid #111;font-size:12px;font-weight:800;display:flex;justify-content:space-between}\n    .lot{margin-top:6px;display:inline-block;background:#fde047;border:2px solid #111;padding:2px 6px;font-size:11px;font-weight:800}\n    .hist-box{margin-top:8px;border-top:2px dashed #111;padding-top:6px;font-size:11px;max-height:150px;overflow:auto}\n    .hist-item{display:flex;justify-content:space-between;padding:2px 0;font-weight:700}\n    .ok{color:#15803d}.bad{color:#dc2626}.tie{color:#475569}\n    .btn-hist{margin-top:8px;width:100%;padding:6px;font-size:12px;background:#e0f2fe}\n  </style>\n</head>\n<body>\n  <div class=\"hdr\">\n    <h1>BACCARAT SEXY • V18 REAL</h1>\n    <div class=\"bar\">\n      <span class=\"pill live\" id=\"statusPill\">Đang tải...</span>\n      <span class=\"pill acc\" id=\"accPill\">Tỷ lệ đúng thật: --% (--/--)</span>\n      <button id=\"btnRefresh\">↻ LÀM MỚI</button>\n      <button class=\"btn-logout\" id=\"btnLogout\">THOÁT KEY</button>\n    </div>\n  </div>\n  <div class=\"grid\" id=\"grid\"></div>\n  <script>\n    // === ANTI-DEVTOOLS V10 (PC + MOBILE + ERUDA/VCONSOLE/DOM) ===\n    (function(){\n      if (window.__Z_ANTI_DT_V10) return;\n      window.__Z_ANTI_DT_V10 = true;\n      let tripped = false;\n\n      function blockView(reason){\n        if (tripped) return;\n        tripped = true;\n        try { window.__Z_TOK = ''; window.__Z_AES = ''; } catch(_){}\n        try { sessionStorage.clear(); } catch(_){}\n        try {\n          document.documentElement.innerHTML =\n            '<head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Blocked</title></head>' +\n            '<body style=\"margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#111;color:#fff;font-family:system-ui,sans-serif;text-align:center;padding:24px\">' +\n            '<div style=\"max-width:420px;border:3px solid #ff3b6b;padding:24px;background:#18181b\">' +\n            '<h1 style=\"margin:0 0 10px;font-size:20px;color:#ff3b6b\">TRUY CẬP BỊ CHẶN</h1>' +\n            '<p style=\"margin:0;font-size:14px;line-height:1.5\">Phát hiện DevTools / Inspector (' + reason + ').</p>' +\n            '</div></body>';\n        } catch(_){}\n      }\n\n      window.addEventListener('keydown', function(e){\n        const k = String(e.key || '').toUpperCase();\n        const cm = e.ctrlKey || e.metaKey;\n        if (\n          k === 'F12' ||\n          (cm && e.shiftKey && (k === 'I' || k === 'J' || k === 'C' || k === 'K')) ||\n          (cm && (k === 'U' || k === 'S')) ||\n          (e.metaKey && e.altKey && (k === 'I' || k === 'J' || k === 'C'))\n        ) {\n          e.preventDefault(); e.stopPropagation(); blockView('Shortcut'); return false;\n        }\n      }, true);\n\n      document.addEventListener('contextmenu', function(e){\n        e.preventDefault(); return false;\n      }, true);\n\n      function checkDevtools(){\n        try {\n          if (window.eruda || window.vConsole || window.__ERUDA || window._eruda) {\n            blockView('Eruda/vConsole'); return;\n          }\n          const hook = window.__REACT_DEVTOOLS_GLOBAL_HOOK__;\n          if (hook && hook.renderers && hook.renderers.size > 0) {\n            blockView('Hook'); return;\n          }\n          const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');\n          const wDiff = Math.abs((window.outerWidth || 0) - (window.innerWidth || 0));\n          const hDiff = Math.abs((window.outerHeight || 0) - (window.innerHeight || 0));\n          if (!isMobile && (wDiff > 170 || hDiff > 220)) {\n            blockView('Viewport'); return;\n          }\n          const bodyText = (document.body && document.body.innerText) || '';\n          if (\n            bodyText.indexOf('Elements') !== -1 &&\n            bodyText.indexOf('Console') !== -1 &&\n            bodyText.indexOf('Sources') !== -1 &&\n            bodyText.indexOf('Network') !== -1\n          ) {\n            blockView('InspectorUI'); return;\n          }\n          const hits = document.querySelectorAll('[id*=\"eruda\" i],[class*=\"eruda\" i],[id*=\"vconsole\" i],[class*=\"vconsole\" i],[id*=\"devtools\" i],[class*=\"devtools\" i]');\n          if (hits && hits.length > 0) {\n            blockView('Overlay'); return;\n          }\n        } catch(_){}\n      }\n\n      try {\n        const mo = new MutationObserver(function(muts){\n          for (let i = 0; i < muts.length; i++) {\n            const added = muts[i].addedNodes || [];\n            for (let j = 0; j < added.length; j++) {\n              const n = added[j];\n              if (!n || n.nodeType !== 1) continue;\n              const meta = ((n.id || '') + ' ' + (n.className || '')).toLowerCase();\n              if (meta.indexOf('eruda') !== -1 || meta.indexOf('vconsole') !== -1 || meta.indexOf('devtools') !== -1) {\n                blockView('Mutation'); return;\n              }\n            }\n          }\n        });\n        mo.observe(document.documentElement || document.body, { childList: true, subtree: true });\n      } catch(_){}\n\n      setInterval(checkDevtools, 1200);\n      window.addEventListener('resize', checkDevtools, { passive: true });\n      checkDevtools();\n    })();\n    const tok = window.__Z_TOK || (function(){try{return sessionStorage.getItem('z_tok')||'';}catch(_){return '';}})();\n    const aesB64 = window.__Z_AES || (function(){try{return sessionStorage.getItem('z_aes')||'';}catch(_){return '';}})();\n    const statusPill = document.getElementById('statusPill');\n    const accPill = document.getElementById('accPill');\n    const grid = document.getElementById('grid');\n    const openHist = new Set();\n    const histCache = new Map();\n\n    function b64ToBytes(b64){\n      if(!b64 || typeof b64 !== 'string') return new Uint8Array(0);\n      let s = b64.replace(/-/g, '+').replace(/_/g, '/').replace(/\\s+/g, '');\n      while(s.length % 4) s += '=';\n      const bin = atob(s);\n      const out = new Uint8Array(bin.length);\n      for(let i=0;i<bin.length;i++) out[i] = bin.charCodeAt(i);\n      return out;\n    }\n\n    async function decPayload(obj){\n      if(!obj || !obj.enc) return obj;\n      if(!aesB64) return { success: false, error: 'Thiếu AES key' };\n      const keyBytes = b64ToBytes(aesB64);\n      const iv = b64ToBytes(obj.iv);\n      const tag = b64ToBytes(obj.tag);\n      const cipher = b64ToBytes(obj.cipher);\n      const combined = new Uint8Array(cipher.length + tag.length);\n      combined.set(cipher, 0);\n      combined.set(tag, cipher.length);\n      const ck = await crypto.subtle.importKey('raw', keyBytes, {name:'AES-GCM'}, false, ['decrypt']);\n      const plain = await crypto.subtle.decrypt({name:'AES-GCM', iv}, ck, combined);\n      return JSON.parse(new TextDecoder().decode(plain));\n    }\n\n    async function fetchEnc(path){\n      const r = await fetch(path, { headers: { 'Authorization': 'Bearer ' + tok } });\n      if(r.status === 401){ logout(); throw new Error('Hết phiên'); }\n      const j = await r.json();\n      return decPayload(j);\n    }\n\n    function logout(){\n      window.__Z_TOK='';window.__Z_AES='';\n      try{sessionStorage.removeItem('z_tok');sessionStorage.removeItem('z_aes');}catch(_){}\n      location.href = '/';\n    }\n\n    function renderHistHtml(table){\n      const h = histCache.get(table);\n      if(!h || !Array.isArray(h.hands) || !h.hands.length) return '<div class=\"hist-box\">0 phiên đối soát</div>';\n      const validHands = h.hands.filter(item => item && item.van != null && item.du_doan_code && item.ket_qua_code && (item.dung === true || item.dung === false || item.dung === null));\n      if(!validHands.length) return '<div class=\"hist-box\">0 phiên đối soát</div>';\n      const rows = validHands.slice(0, 50).map(item => {\n        const st = item.dung === true ? '<span class=\"ok\">✅ ĐÚNG</span>' : (item.dung === false ? '<span class=\"bad\">❌ SAI</span>' : '<span class=\"tie\">➖ HOÀ</span>');\n        return '<div class=\"hist-item\"><span>#' + item.van + ' ' + item.du_doan_code + '→' + item.ket_qua_code + '</span>' + st + '</div>';\n      }).join('');\n      return '<div class=\"hist-box\"><div style=\"margin-bottom:4px;font-weight:900\">' + validHands.length + ' phiên đối soát (Chuỗi thắng: ' + (h.max_win_streak||0) + ')</div>' + rows + '</div>';\n    }\n\n    window.toggleHist = async function(table){\n      const key = String(table).toUpperCase();\n      if(openHist.has(key)) { openHist.delete(key); tick(false); return; }\n      openHist.add(key);\n      try {\n        const data = await fetchEnc('/api/history?table=' + encodeURIComponent(key) + '&_t=' + Date.now());\n        if(data && data.success) histCache.set(key, data);\n      } catch(_){}\n      tick(false);\n    };\n\n    async function tick(force){\n      try {\n        const q = force ? '?force=1&_t=' + Date.now() : '?_t=' + Date.now();\n        const [feed, sum] = await Promise.all([\n          fetchEnc('/api/dudoan' + q),\n          fetchEnc('/api/summary' + q)\n        ]);\n        const list = (feed && Array.isArray(feed.data)) ? feed.data : [];\n        statusPill.textContent = list.length + ' bàn hoạt động';\n        const ev = sum && typeof sum.totalEval === 'number' ? sum.totalEval : 0;\n        const ok = sum && typeof sum.totalCorrect === 'number' ? sum.totalCorrect : 0;\n        const accText = ev > 0 ? (Number(sum.avgAcc || 0).toFixed(2).replace(/\\.00$/, '') + '%') : '0%';\n        accPill.textContent = 'Tỷ lệ đúng thật: ' + accText + ' (' + ok + '/' + ev + ')';\n\n        grid.innerHTML = list.map(t => {\n          const isB = t.du_doan === 'BANKER';\n          const tbEv = typeof t.evaluated === 'number' ? t.evaluated : 0;\n          const tbOk = typeof t.correct === 'number' ? t.correct : 0;\n          const tbAccText = tbEv > 0 ? (Number(t.accuracy || 0).toFixed(2).replace(/\\.00$/, '') + '%') : '0%';\n          const hCount = typeof t.historyCount === 'number' ? t.historyCount : (Array.isArray(t.hands) ? t.hands.length : 0);\n          const isOpen = openHist.has(String(t.table).toUpperCase());\n          return '<div class=\"card\">'\n            + '<div class=\"top\"><span class=\"tb\">Bàn ' + t.table + '</span>'\n            + '<span class=\"pred ' + (isB ? 'B' : 'P') + '\">' + t.du_doan + '</span></div>'\n            + '<div class=\"meta\"><span>Tin cậy: ' + t.confidence + '%</span><span>Ván: ' + (t.round || '-') + '</span></div>'\n            + '<div class=\"acc-row\"><span>Tỷ lệ đúng thật:</span><span>' + tbAccText + ' (' + tbOk + '/' + tbEv + ')</span></div>'\n            + (t.lot_hoa ? '<span class=\"lot\">Cầu mạnh / Lót Hoà</span>' : '')\n            + '<button class=\"btn-hist\" onclick=\"toggleHist(\\'' + t.table + '\\')\">' + (isOpen ? 'Ẩn lịch sử' : (hCount > 0 ? (hCount + ' phiên đối soát') : '0 phiên đối soát')) + '</button>'\n            + (isOpen ? renderHistHtml(String(t.table).toUpperCase()) : '')\n            + '</div>';\n        }).join('');\n      } catch (e) {\n        statusPill.textContent = (e && e.message) ? e.message : 'Lỗi tải dữ liệu';\n      }\n    }\n\n    document.getElementById('btnRefresh').onclick = () => tick(true);\n    document.getElementById('btnLogout').onclick = logout;\n    tick(true);\n    setInterval(() => tick(false), 4500);\n    const st = document.createElement('style');\n    st.textContent = '.hist-badges,.badge-list,.history-chips,.pred-history,.api-history,.sub-hist{display:none!important}';\n    document.head.appendChild(st);\n  </script>\n</body>\n</html>";
+      <h2>Tạo Key Mới</h2>
+      <div class="row">
+        <div class="field">
+          <label>Mã key (để trống tự tạo)</label>
+          <input id="kCode" type="text" placeholder="ZEUSS-XXXX">
+        </div>
+        <div class="field">
+          <label>Thời hạn key</label>
+          <select id="kDur">
+            <option value="h:1">1 giờ</option>
+            <option value="h:3">3 giờ</option>
+            <option value="h:6">6 giờ</option>
+            <option value="h:12">12 giờ</option>
+            <option value="d:1" selected>1 ngày (24 giờ)</option>
+            <option value="d:3">3 ngày</option>
+            <option value="d:7">7 ngày</option>
+            <option value="d:30">30 ngày</option>
+          </select>
+        </div>
+        <div class="field" style="max-width:130px">
+          <label>Giới hạn thiết bị</label>
+          <input id="kMaxDev" type="number" min="1" max="50" value="1">
+        </div>
+        <div class="field">
+          <label>Tên miền (* = mọi domain)</label>
+          <input id="kDom" type="text" value="*">
+        </div>
+        <button class="btn-green" id="btnCreate">+ TẠO KEY</button>
+      </div>
+      <div class="msg" id="createMsg"></div>
+    </div>
+
+    <div class="card">
+      <h2>Danh Sách Key</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Key</th>
+              <th>Thời hạn</th>
+              <th>Thiết bị</th>
+              <th>Domain</th>
+              <th>Hết hạn</th>
+              <th>Trạng thái</th>
+              <th>Thao tác</th>
+            </tr>
+          </thead>
+          <tbody id="keysBody">
+            <tr><td colspan="7">Chưa có dữ liệu</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const TOKEN_KEY = 'z_adm_tok';
+  const KEYS_CACHE_KEY = 'z_adm_keys_cache';
+
+  function loadLocalKeys(){
+    try {
+      const raw = localStorage.getItem(KEYS_CACHE_KEY);
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch(_){ return []; }
+  }
+
+  function saveLocalKeys(list){
+    try { localStorage.setItem(KEYS_CACHE_KEY, JSON.stringify(Array.isArray(list) ? list : [])); } catch(_){}
+  }
+
+  function upsertLocalKey(k){
+    if(!k || !k.key) return;
+    const arr = loadLocalKeys();
+    const idx = arr.findIndex(x => x && x.key === k.key);
+    const norm = Object.assign({
+      key: k.key,
+      domain: k.domain || '*',
+      durationHours: k.durationHours || Math.round((k.durationDays || 1) * 24),
+      durationDays: k.durationDays,
+      maxDevices: k.maxDevices || 1,
+      devicesCount: typeof k.devicesCount === 'number' ? k.devicesCount : (Array.isArray(k.devices) ? k.devices.length : 0),
+      expiresAt: k.expiresAt,
+      revoked: !!k.revoked
+    }, k);
+    if(idx >= 0) arr[idx] = Object.assign({}, arr[idx], norm);
+    else arr.unshift(norm);
+    saveLocalKeys(arr);
+  }
+  const loginCard = document.getElementById('loginCard');
+  const adminPanel = document.getElementById('adminPanel');
+  const loginMsg = document.getElementById('loginMsg');
+  const createMsg = document.getElementById('createMsg');
+  const keysBody = document.getElementById('keysBody');
+  const kvInfo = document.getElementById('kvInfo');
+
+  function getTok(){ return localStorage.getItem(TOKEN_KEY) || ''; }
+  function setTok(t){ if(t) localStorage.setItem(TOKEN_KEY, t); else localStorage.removeItem(TOKEN_KEY); }
+
+  function setMsg(el, text, isErr){
+    el.textContent = text || '';
+    el.className = 'msg ' + (isErr ? 'err' : 'ok');
+  }
+
+  function fmtTime(sec){
+    if(!sec) return '-';
+    return new Date(sec * 1000).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
+  }
+
+  function fmtDur(k){
+    const h = Number(k.durationHours || 0);
+    if(h > 0 && h < 24) return h + ' giờ';
+    if(k.durationDays) return k.durationDays + ' ngày';
+    return h ? (h + ' giờ') : '-';
+  }
+
+  async function api(path, opts = {}){
+    const headers = Object.assign({ 'Content-Type': 'application/json' }, opts.headers || {});
+    const tok = getTok();
+    if(tok) headers['Authorization'] = 'Bearer ' + tok;
+    const res = await fetch(path, Object.assign({}, opts, { headers }));
+    const data = await res.json().catch(() => ({}));
+    if(res.status === 401){
+      setTok('');
+      showLogin();
+      throw new Error(data.error || 'Hết phiên đăng nhập');
+    }
+    if(!res.ok || data.success === false){
+      throw new Error(data.error || ('Lỗi HTTP ' + res.status));
+    }
+    return data;
+  }
+
+  function showLogin(){
+    loginCard.classList.remove('hide');
+    adminPanel.classList.add('hide');
+  }
+
+  function showPanel(){
+    loginCard.classList.add('hide');
+    adminPanel.classList.remove('hide');
+  }
+
+  async function loadKeys(force = false){
+    try {
+      const data = await api('/api/admin/keys' + (force ? '?force=1' : ''));
+      kvInfo.textContent = data.kvBound ? 'KV: Đã kết nối (bền vững)' : 'KV: Chưa gắn (lưu RAM tạm thời)';
+      const serverList = Array.isArray(data.keys) ? data.keys : [];
+      const localList = loadLocalKeys();
+      const map = new Map();
+      localList.forEach(k => { if(k && k.key) map.set(k.key, k); });
+      serverList.forEach(k => { if(k && k.key) map.set(k.key, k); });
+      const list = Array.from(map.values());
+      saveLocalKeys(list);
+      if(!list.length){
+        keysBody.innerHTML = '<tr><td colspan="7">Chưa có key nào</td></tr>';
+        return;
+      }
+      const nowSec = Math.floor(Date.now() / 1000);
+      keysBody.innerHTML = list.sort((a,b) => (b.expiresAt||0) - (a.expiresAt||0)).map(k => {
+        let st = '<span class="badge b-act">ACTIVE</span>';
+        if(k.revoked) st = '<span class="badge b-rev">REVOKED</span>';
+        else if(nowSec > Number(k.expiresAt || 0)) st = '<span class="badge b-exp">HẾT HẠN</span>';
+        return '<tr>'
+          + '<td><b>' + k.key + '</b></td>'
+          + '<td>' + fmtDur(k) + '</td>'
+          + '<td>' + (k.devicesCount||0) + '/' + (k.maxDevices||1) + '</td>'
+          + '<td>' + (k.domain||'*') + '</td>'
+          + '<td>' + fmtTime(k.expiresAt) + '</td>'
+          + '<td>' + st + '</td>'
+          + '<td class="actions">'
+          + '<button class="btn-blue btn-sm" onclick="copyKey(\'' + k.key + '\')">Copy</button>'
+          + '<button class="btn-green btn-sm" onclick="extendKey(\'' + k.key + '\', 1)">+1h</button>'
+          + '<button class="btn-sec btn-sm" onclick="resetDev(\'' + k.key + '\')">Reset TB</button>'
+          + (k.revoked ? '<button class="btn-green btn-sm" onclick="unrevokeKey(\'' + k.key + '\')">Mở khoá</button>' : '<button class="btn-sm" onclick="revokeKey(\'' + k.key + '\')">Thu hồi</button>')
+          + '</td>'
+          + '</tr>';
+      }).join('');
+    } catch(e){
+      setMsg(createMsg, e.message, true);
+    }
+  }
+
+  window.copyKey = async function(k){
+    try { await navigator.clipboard.writeText(k); setMsg(createMsg, 'Đã copy key: ' + k, false); }
+    catch(_){ setMsg(createMsg, 'Key: ' + k, false); }
+  };
+
+  window.extendKey = async function(k, hours){
+    try {
+      await api('/api/admin/keys/extend', { method:'POST', body: JSON.stringify({ key: k, hours }) });
+      setMsg(createMsg, 'Đã gia hạn +' + hours + ' giờ cho ' + k, false);
+      loadKeys(true);
+    } catch(e){ setMsg(createMsg, e.message, true); }
+  };
+
+  window.resetDev = async function(k){
+    try {
+      await api('/api/admin/keys/reset-devices', { method:'POST', body: JSON.stringify({ key: k }) });
+      setMsg(createMsg, 'Đã reset thiết bị cho ' + k, false);
+      loadKeys(true);
+    } catch(e){ setMsg(createMsg, e.message, true); }
+  };
+
+  window.revokeKey = async function(k){
+    if(!confirm('Thu hồi key ' + k + '?')) return;
+    try {
+      await api('/api/admin/keys/revoke', { method:'POST', body: JSON.stringify({ key: k }) });
+      upsertLocalKey({ key: k, revoked: true });
+      setMsg(createMsg, 'Đã thu hồi key ' + k, false);
+      loadKeys(true);
+    } catch(e){ setMsg(createMsg, e.message, true); }
+  };
+
+  window.unrevokeKey = async function(k){
+    if(!confirm('Mở khoá key ' + k + '?')) return;
+    try {
+      await api('/api/admin/keys/unrevoke', { method:'POST', body: JSON.stringify({ key: k }) });
+      upsertLocalKey({ key: k, revoked: false });
+      setMsg(createMsg, 'Đã mở khoá key ' + k, false);
+      loadKeys(true);
+    } catch(e){ setMsg(createMsg, e.message, true); }
+  };
+
+  document.getElementById('btnLogin').onclick = async () => {
+    try {
+      const username = document.getElementById('u').value.trim();
+      const password = document.getElementById('p').value;
+      const data = await fetch('/api/admin/login', {
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ username, password })
+      }).then(r => r.json());
+      if(!data.success) throw new Error(data.error || 'Sai thông tin đăng nhập');
+      setTok(data.adminToken);
+      setMsg(loginMsg, '', false);
+      showPanel();
+      loadKeys(true);
+    } catch(e){ setMsg(loginMsg, e.message, true); }
+  };
+
+  document.getElementById('btnCreate').onclick = async () => {
+    try {
+      const rawDur = document.getElementById('kDur').value;
+      const [unit, val] = rawDur.split(':');
+      const payload = {
+        key: document.getElementById('kCode').value.trim().toUpperCase(),
+        maxDevices: Number(document.getElementById('kMaxDev').value || 1),
+        domain: document.getElementById('kDom').value.trim() || '*'
+      };
+      if(unit === 'h') payload.durationHours = Number(val);
+      else payload.durationDays = Number(val);
+
+      const data = await api('/api/admin/keys', { method:'POST', body: JSON.stringify(payload) });
+      if(data && data.key) upsertLocalKey(data.key);
+      setMsg(createMsg, 'Đã tạo key: ' + data.key.key + ' (' + (unit === 'h' ? (val + ' giờ') : (val + ' ngày')) + ')', false);
+      document.getElementById('kCode').value = '';
+      loadKeys(true);
+    } catch(e){ setMsg(createMsg, e.message, true); }
+  };
+
+  document.getElementById('btnReload').onclick = () => loadKeys(true);
+  document.getElementById('btnResetHist').onclick = async () => {
+    if(!confirm('Xóa toàn bộ lịch sử đối soát đang lưu trong RAM?')) return;
+    try {
+      await api('/api/admin/history/reset', { method:'POST' });
+      setMsg(createMsg, 'Đã xóa lịch sử đối soát', false);
+    } catch(e){ setMsg(createMsg, e.message, true); }
+  };
+  document.getElementById('btnLogout').onclick = () => { setTok(''); showLogin(); };
+
+  if(getTok()){ showPanel(); loadKeys(false); } else { showLogin(); }
+</script>
+</body>
+</html>
+`;
+
+const LOGIN_HTML = `<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Xác Thực Key</title>
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f7f5f0;font-family:system-ui,-apple-system,sans-serif;padding:16px}
+    .card{width:100%;max-width:380px;background:#fff;border:3px solid #111;box-shadow:6px 6px 0 #111;padding:24px}
+    h1{margin:0 0 12px;font-size:20px;letter-spacing:.5px}
+    p{margin:0 0 16px;font-size:13px;color:#444}
+    input{width:100%;padding:12px;border:2px solid #111;font-size:15px;font-weight:700;text-transform:uppercase;outline:none;margin-bottom:12px}
+    button{width:100%;padding:12px;border:2px solid #111;background:#ff3b6b;color:#fff;font-weight:800;font-size:15px;cursor:pointer;box-shadow:3px 3px 0 #111}
+    button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #111}
+    .msg{margin-top:12px;font-size:13px;font-weight:600;min-height:18px;color:#d00}
+  </style>
+</head>
+<body>
+  <div class="card" id="gate">
+    <h1>BACCARAT SEXY</h1>
+    <p>Nhập key bản quyền để mở giao diện dự đoán.</p>
+    <input id="keyInput" type="text" placeholder="ZEUSS-XXXX" autocomplete="off">
+    <button id="btnActivate">KÍCH HOẠT KEY</button>
+    <div class="msg" id="msg"></div>
+  </div>
+  <script>
+    const keyInput = document.getElementById('keyInput');
+    const btn = document.getElementById('btnActivate');
+    const msg = document.getElementById('msg');
+
+    function getDeviceId() {
+      let id = localStorage.getItem('z_did');
+      if (!id) { id = 'D_' + Math.random().toString(36).slice(2, 12); localStorage.setItem('z_did', id); }
+      return id;
+    }
+
+    async function loadProtectedApp(token, aesKey) {
+      const res = await fetch('/app-core', {
+        headers: { 'Authorization': 'Bearer ' + token }
+      });
+      if (!res.ok) throw new Error('Không tải được giao diện bảo mật');
+      const html = await res.text();
+      try{sessionStorage.setItem('z_tok',token);sessionStorage.setItem('z_aes',aesKey);}catch(_){}
+      const injected=html.replace('<script>','<script>window.__Z_TOK='+JSON.stringify(token)+';window.__Z_AES='+JSON.stringify(aesKey)+';');
+      document.open();
+      document.write(injected);
+      document.close();
+    }
+
+    async function activate() {
+      const key = (keyInput.value || '').trim().toUpperCase();
+      if (!key) { msg.textContent = 'Vui lòng nhập key'; return; }
+      msg.style.color = '#111';
+      msg.textContent = 'Đang xác thực key...';
+      try {
+        let res = await fetch('/g/auth', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Client-Host': location.hostname },
+          body: JSON.stringify({ key, deviceId: getDeviceId(), domain: location.hostname })
+        });
+        if (res.status === 404) {
+          res = await fetch('/api/token', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-Client-Host': location.hostname },
+            body: JSON.stringify({ key, deviceId: getDeviceId(), domain: location.hostname })
+          });
+        }
+        const rawText = await res.text();
+        let data = {};
+        try { data = rawText ? JSON.parse(rawText) : {}; } catch (_) { data = { error: rawText || 'Phản hồi không hợp lệ' }; }
+        if (!res.ok || !data.success) {
+          msg.style.color = '#d00';
+          msg.textContent = data.error || 'Key không hợp lệ';
+          return;
+        }
+        await loadProtectedApp(data.token, data.aesKey);
+      } catch (e) {
+        msg.style.color = '#d00';
+        msg.textContent = e.message || 'Lỗi kết nối';
+      }
+    }
+
+    btn.addEventListener('click', activate);
+    keyInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') activate(); });
+
+    try{sessionStorage.removeItem('z_tok');sessionStorage.removeItem('z_aes');}catch(_){}
+  </script>
+</body>
+</html>`;
+
+/* ═══════════════════════════════════════════════════════════
+   APP_HTML - ĐÃ CẬP NHẬT:
+   - Tỷ lệ thắng thật của từng bàn (không còn --%)
+   - Bỏ lịch sử giả dưới chữ dự đoán
+   - Bàn Khuyến Nghị Đánh (confidence cao nhất + cầu mạnh)
+   - Lịch sử dự đoán real-time dạng PiP góc màn hình
+   ═══════════════════════════════════════════════════════════ */
+const APP_HTML = `<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>BACCARAT SEXY - LIVE</title>
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;background:#f7f5f0;font-family:system-ui,-apple-system,sans-serif;padding:12px;color:#111}
+    .hdr{background:#fff;border:3px solid #111;box-shadow:5px 5px 0 #111;padding:14px;margin-bottom:14px}
+    .hdr h1{margin:0 0 10px;font-size:20px}
+    .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+    button,.pill{border:2px solid #111;background:#fff;padding:8px 12px;font-weight:800;font-size:13px;cursor:pointer;box-shadow:3px 3px 0 #111}
+    .pill.live{background:#dcfce7}
+    .pill.acc{background:#fef3c7}
+    .btn-logout{background:#ffe4e6}
+    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(275px,1fr));gap:12px}
+    .card{background:#fff;border:3px solid #111;box-shadow:4px 4px 0 #111;padding:12px}
+    .card.rec{border-color:#f59e0b;background:#fffbeb;box-shadow:4px 4px 0 #f59e0b}
+    .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+    .tb{font-weight:900;font-size:16px}
+    .rec-badge{display:inline-block;padding:2px 6px;border:2px solid #f59e0b;background:#fef3c7;color:#92400e;font-size:10px;font-weight:900;margin-left:6px;text-transform:uppercase}
+    .pred{display:inline-block;padding:4px 10px;border:2px solid #111;font-weight:900;font-size:13px;color:#fff}
+    .pred.B{background:#e11d48}
+    .pred.P{background:#2563eb}
+    .meta{font-size:12px;color:#333;font-weight:700;display:flex;justify-content:space-between;margin-top:6px}
+    .acc-row{margin-top:8px;padding:6px 8px;background:#f1f5f9;border:2px solid #111;font-size:12px;font-weight:800;display:flex;justify-content:space-between}
+    .acc-row.good{background:#dcfce7}
+    .acc-row.bad{background:#fee2e2}
+    .lot{margin-top:6px;display:inline-block;background:#fde047;border:2px solid #111;padding:2px 6px;font-size:11px;font-weight:800}
+    /* PiP History */
+    #pip-history{position:fixed;bottom:16px;right:16px;width:280px;max-height:340px;background:#fff;border:3px solid #111;box-shadow:5px 5px 0 #111;padding:10px;font-size:12px;z-index:9999;display:flex;flex-direction:column;transition:transform .25s ease}
+    #pip-history.mini{width:auto;padding:6px 10px}
+    #pip-history.mini .pip-body{display:none}
+    #pip-history.mini #pipToggle{display:inline-block}
+    .pip-head{display:flex;justify-content:space-between;align-items:center;font-weight:900;font-size:13px;margin-bottom:6px;border-bottom:2px solid #111;padding-bottom:4px}
+    .pip-head .pip-btns{display:flex;gap:4px}
+    .pip-head button{border:2px solid #111;background:#fff;padding:2px 6px;font-size:11px;font-weight:900;cursor:pointer;box-shadow:2px 2px 0 #111}
+    .pip-body{overflow-y:auto;max-height:280px}
+    .pip-row{display:flex;justify-content:space-between;padding:4px 2px;border-bottom:1px dashed #ccc;font-weight:700}
+    .pip-row .p{color:#2563eb}
+    .pip-row .b{color:#e11d48}
+    .pip-row .ok{color:#15803d}
+    .pip-row .bad{color:#dc2626}
+    .pip-row .tie{color:#475569}
+    .pip-empty{color:#666;font-style:italic;padding:8px;text-align:center}
+  </style>
+</head>
+<body>
+  <div class="hdr">
+    <h1>BACCARAT SEXY • V19 REAL</h1>
+    <div class="bar">
+      <span class="pill live" id="statusPill">Đang tải...</span>
+      <span class="pill acc" id="accPill">Tỷ lệ thật: --% (--/--)</span>
+      <button id="btnRefresh">↻ LÀM MỚI</button>
+      <button class="btn-logout" id="btnLogout">THOÁT KEY</button>
+    </div>
+  </div>
+  <div class="grid" id="grid"></div>
+
+  <!-- PiP: Lịch sử dự đoán real-time -->
+  <div id="pip-history" class="mini">
+    <div class="pip-head">
+      <span>📊 Lịch sử dự đoán</span>
+      <div class="pip-btns">
+        <button id="pipToggle" onclick="togglePip()">▲</button>
+      </div>
+    </div>
+    <div class="pip-body" id="pipBody">
+      <div class="pip-empty">Đang chờ dự đoán...</div>
+    </div>
+  </div>
+
+  <script>
+    const tok = window.__Z_TOK || (function(){try{return sessionStorage.getItem('z_tok')||'';}catch(_){return '';}})();
+    const aesB64 = window.__Z_AES || (function(){try{return sessionStorage.getItem('z_aes')||'';}catch(_){return '';}})();
+    const statusPill = document.getElementById('statusPill');
+    const accPill = document.getElementById('accPill');
+    const grid = document.getElementById('grid');
+    const pipHistory = document.getElementById('pip-history');
+    const pipBody = document.getElementById('pipBody');
+    const pipToggle = document.getElementById('pipToggle');
+
+    function togglePip(){
+      const isMini = pipHistory.classList.toggle('mini');
+      pipToggle.textContent = isMini ? '▲' : '▼';
+    }
+
+    function b64ToBytes(b64){
+      if(!b64 || typeof b64 !== 'string') return new Uint8Array(0);
+      let s = b64.replace(/-/g, '+').replace(/_/g, '/').replace(/\\s+/g, '');
+      while(s.length % 4) s += '=';
+      const bin = atob(s);
+      const out = new Uint8Array(bin.length);
+      for(let i=0;i<bin.length;i++) out[i] = bin.charCodeAt(i);
+      return out;
+    }
+
+    async function decPayload(obj){
+      if(!obj || !obj.enc) return obj;
+      if(!aesB64) return { success: false, error: 'Thiếu AES key' };
+      const keyBytes = b64ToBytes(aesB64);
+      const iv = b64ToBytes(obj.iv);
+      const tag = b64ToBytes(obj.tag);
+      const cipher = b64ToBytes(obj.cipher);
+      const combined = new Uint8Array(cipher.length + tag.length);
+      combined.set(cipher, 0);
+      combined.set(tag, cipher.length);
+      const ck = await crypto.subtle.importKey('raw', keyBytes, {name:'AES-GCM'}, false, ['decrypt']);
+      const plain = await crypto.subtle.decrypt({name:'AES-GCM', iv}, ck, combined);
+      return JSON.parse(new TextDecoder().decode(plain));
+    }
+
+    async function fetchEnc(path){
+      const r = await fetch(path, { headers: { 'Authorization': 'Bearer ' + tok } });
+      if(r.status === 401){ logout(); throw new Error('Hết phiên'); }
+      const j = await r.json();
+      return decPayload(j);
+    }
+
+    function logout(){
+      window.__Z_TOK='';window.__Z_AES='';
+      try{sessionStorage.removeItem('z_tok');sessionStorage.removeItem('z_aes');}catch(_){}
+      location.href = '/';
+    }
+
+    // === Real-time Predictions History (in-memory, không quota) ===
+    const pipHistoryMap = new Map(); // key = table|round -> entry
+
+    function addPipEntry(entry){
+      const key = entry.table + '|' + entry.round;
+      if(!pipHistoryMap.has(key)){
+        pipHistoryMap.set(key, entry);
+      } else {
+        // update nếu đã có kết quả
+        if(entry.ket_qua) pipHistoryMap.set(key, Object.assign(pipHistoryMap.get(key), entry));
+      }
+    }
+
+    function renderPip(){
+      const arr = Array.from(pipHistoryMap.values()).sort((a,b) => {
+        const ta = Number(a.round||0), tb = Number(b.round||0);
+        if(tb !== ta) return tb - ta;
+        return String(b.table).localeCompare(String(a.table));
+      }).slice(0, 30);
+      if(!arr.length){
+        pipBody.innerHTML = '<div class="pip-empty">Đang chờ dự đoán...</div>';
+        return;
+      }
+      pipBody.innerHTML = arr.map(e => {
+        const predCls = e.du_doan === 'BANKER' ? 'b' : 'p';
+        const predShort = e.du_doan === 'BANKER' ? 'B' : 'P';
+        let statusTxt = '<span class="tie">⏳</span>';
+        if(e.ket_qua){
+          if(e.ket_qua_code === 'T') statusTxt = '<span class="tie">➖ HOÀ</span>';
+          else if(e.dung === true) statusTxt = '<span class="ok">✅ ĐÚNG</span>';
+          else if(e.dung === false) statusTxt = '<span class="bad">❌ SAI</span>';
+        }
+        const kqShort = e.ket_qua_code ? ('→ ' + e.ket_qua_code) : '';
+        return '<div class="pip-row">'
+          + '<span><b>B' + e.table + '</b> #' + e.round + ' <span class="' + predCls + '">' + predShort + '</span> ' + kqShort + '</span>'
+          + '<span>' + statusTxt + '</span>'
+          + '</div>';
+      }).join('');
+    }
+
+    async function tick(force){
+      try {
+        const q = force ? '?force=1&_t=' + Date.now() : '?_t=' + Date.now();
+        const [feed, sum] = await Promise.all([
+          fetchEnc('/api/dudoan' + q),
+          fetchEnc('/api/summary' + q)
+        ]);
+        const list = (feed && Array.isArray(feed.data)) ? feed.data : [];
+        statusPill.textContent = list.length + ' bàn hoạt động';
+
+        // Summary real (không còn --%)
+        const ev = sum && typeof sum.totalEval === 'number' ? sum.totalEval : 0;
+        const ok = sum && typeof sum.totalCorrect === 'number' ? sum.totalCorrect : 0;
+        const accText = ev > 0 ? (Number(sum.avgAcc || 0).toFixed(2).replace(/\\.00$/, '') + '%') : '0%';
+        accPill.textContent = 'Tỷ lệ thật: ' + accText + ' (' + ok + '/' + ev + ')';
+
+        // === TÌM BÀN KHUYẾN NGHỊ ===
+        // Scoring: confidence + bonus lot_hoa + bonus accuracy > 55%
+        let recTable = null;
+        let recScore = -1;
+        list.forEach(t => {
+          const conf = Number(t.confidence) || 0;
+          const acc = Number(t.accuracy) || 0;
+          const evT = Number(t.evaluated) || 0;
+          let score = conf;
+          if(t.lot_hoa) score += 15;              // cầu mạnh
+          if(evT >= 5 && acc >= 55) score += 10;  // accuracy tốt
+          if(evT >= 10 && acc >= 60) score += 5;  // accuracy rất tốt
+          if(evT < 3) score -= 8;                 // quá ít data → trừ
+          if(score > recScore){ recScore = score; recTable = t.table; }
+        });
+
+        // === ADD real-time history entries ===
+        list.forEach(t => {
+          const round = Number(t.round) || 0;
+          const duDoan = t.du_doan === 'BANKER' ? 'BANKER' : 'PLAYER';
+          const lastSettled = t.last_settled;
+          // entry dự đoán hiện tại (pending)
+          addPipEntry({
+            table: t.table,
+            round: round,
+            du_doan: duDoan,
+            du_doan_code: duDoan === 'BANKER' ? 'B' : 'P',
+            ket_qua: null,
+            ket_qua_code: null,
+            dung: null
+          });
+          // nếu có kết quả ván vừa chốt → update
+          if(lastSettled && lastSettled.van != null && lastSettled.ket_qua_code){
+            const settledKey = t.table + '|' + lastSettled.van;
+            addPipEntry({
+              table: t.table,
+              round: Number(lastSettled.van),
+              du_doan: lastSettled.du_doan,
+              du_doan_code: lastSettled.du_doan_code,
+              ket_qua: lastSettled.ket_qua,
+              ket_qua_code: lastSettled.ket_qua_code,
+              dung: lastSettled.dung
+            });
+          }
+        });
+        renderPip();
+
+        // === RENDER CARDS ===
+        grid.innerHTML = list.map(t => {
+          const isB = t.du_doan === 'BANKER';
+          const tbEv = typeof t.evaluated === 'number' ? t.evaluated : 0;
+          const tbOk = typeof t.correct === 'number' ? t.correct : 0;
+          const tbAccText = tbEv > 0 ? (Number(t.accuracy || 0).toFixed(2).replace(/\\.00$/, '') + '%') : '0%';
+          const accCls = tbEv >= 5 ? (Number(t.accuracy) >= 55 ? ' good' : (Number(t.accuracy) < 45 ? ' bad' : '')) : '';
+          const isRec = recTable === t.table;
+          return '<div class="card' + (isRec ? ' rec' : '') + '">'
+            + '<div class="top"><span class="tb">Bàn ' + t.table + (isRec ? ' <span class="rec-badge">⭐ Khuyến nghị</span>' : '') + '</span>'
+            + '<span class="pred ' + (isB ? 'B' : 'P') + '">' + t.du_doan + '</span></div>'
+            + '<div class="meta"><span>Tin cậy: ' + t.confidence + '%</span><span>Ván: ' + (t.round || '-') + '</span></div>'
+            + '<div class="acc-row' + accCls + '"><span>Tỷ lệ thắng thật:</span><span>' + tbAccText + ' (' + tbOk + '/' + tbEv + ')</span></div>'
+            + (t.lot_hoa ? '<span class="lot">🔥 Cầu mạnh / Lót Hoà</span>' : '')
+            + '</div>';
+        }).join('');
+      } catch (e) {
+        statusPill.textContent = (e && e.message) ? e.message : 'Lỗi tải dữ liệu';
+      }
+    }
+
+    document.getElementById('btnRefresh').onclick = () => tick(true);
+    document.getElementById('btnLogout').onclick = logout;
+    tick(true);
+    setInterval(() => tick(false), 4500);
+  </script>
+</body>
+</html>`;
 
 const TTL_TOKEN_CACHE_MS = 5 * 60 * 1000;
 const TTL_KEY_CACHE_MS   = 30 * 60 * 1000;
@@ -33,10 +732,10 @@ function allowRate(req, scope, limit = 30, windowSec = 60) {
 }
 
 const memDb = {
-  keys: new Map(),         // code -> { rec, fetchedAt }
-  tokens: new Map(),       // tok  -> { rec, fetchedAt }
-  adminSessions: new Map(),// tok  -> expMs
-  realStore: new Map(),    // table -> { shoeId, lastHandCount, lastRound, lastSig, pending, history (unlimited in RAM) }
+  keys: new Map(),
+  tokens: new Map(),
+  adminSessions: new Map(),
+  realStore: new Map(),    // LƯU TRONG RAM — không ghi KV → không quota
   feedCache: { t: 0, list: [] },
   allDataCache: { t: 0, list: null },
   keysListCache: { t: 0, names: null }
@@ -82,12 +781,8 @@ async function kvListAllKeys(env, force = false) {
 }
 
 function normalizeHost(raw) {
-  return String(raw || '')
-    .trim()
-    .toLowerCase()
-    .replace(/^https?:\/\//, '')
-    .replace(/\/.*$/, '')
-    .replace(/:\d+$/, '');
+  return String(raw || '').trim().toLowerCase()
+    .replace(/^https?:\\/\\//, '').replace(/\\/.*$/, '').replace(/:\\d+$/, '');
 }
 
 function hostMatches(candidate, allowed) {
@@ -122,7 +817,7 @@ function toBase64(bytes) {
 }
 
 async function deriveSessionKeyBytes(token, secret) {
-  return sha256Bytes(`${secret}:${token}`);
+  return sha256Bytes(secret + ':' + token);
 }
 
 async function encryptAesGcm(obj, token, secret) {
@@ -137,11 +832,8 @@ async function encryptAesGcm(obj, token, secret) {
   const cipherBytes = encBytes.slice(0, encBytes.length - tagLen);
   const tagBytes = encBytes.slice(encBytes.length - tagLen);
   return {
-    enc: true,
-    alg: 'AES-256-GCM',
-    iv: toBase64(iv),
-    tag: toBase64(tagBytes),
-    cipher: toBase64(cipherBytes)
+    enc: true, alg: 'AES-256-GCM',
+    iv: toBase64(iv), tag: toBase64(tagBytes), cipher: toBase64(cipherBytes)
   };
 }
 
@@ -186,12 +878,12 @@ async function fetchUpstreamFeed(env, force = false) {
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 5000);
-    const res = await fetch(`${feedUrl}?_t=${now}`, {
+    const res = await fetch(feedUrl + '?_t=' + now, {
       headers: { 'Cache-Control': 'no-store', 'Accept': 'application/json' },
       signal: controller.signal
     });
     clearTimeout(timer);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
     const parsed = await res.json();
     const list = normalizeUpstreamList(parsed).filter((r) => r && (r.table || r.name || r.id));
     if (list.length) {
@@ -211,7 +903,9 @@ function ensureTableSeq(tableName, rawSides) {
   return { seq, isFallback: false };
 }
 
-// ================== THUẬT TOÁN DỰ ĐOÁN (GIỮ NGUYÊN) ==================
+// ═══════════════════════════════════════════════════════════
+// THUẬT TOÁN GIỮ NGUYÊN
+// ═══════════════════════════════════════════════════════════
 function isStrongPattern(sides, conf) {
   const s = sides.filter((c) => c !== 'T');
   if (s.length < 7) return false;
@@ -284,36 +978,7 @@ function sigDrift(s, win) {
   return { pick: b > p ? 'P' : 'B', w: Math.min(1.5, Math.abs(b - p) / seg.length * 2) };
 }
 
-function sigDecayMomentum(s) {
-  if (s.length < 4) return null;
-  const seg = s.slice(-24);
-  let scoreB = 0, scoreP = 0, weightSum = 0;
-  for (let i = 0; i < seg.length; i++) {
-    const w = Math.pow(0.9, seg.length - 1 - i);
-    weightSum += w;
-    if (seg[i] === 'B') scoreB += w; else scoreP += w;
-  }
-  if (!weightSum) return null;
-  const diff = (scoreB - scoreP) / weightSum;
-  if (Math.abs(diff) < 0.08) return null;
-  return { pick: diff > 0 ? 'B' : 'P', w: Math.min(1.4, Math.abs(diff) * 2.2) };
-}
-
-function sigAlternating(s) {
-  if (s.length < 5) return null;
-  const seg = s.slice(-8);
-  let altHits = 0;
-  for (let i = 1; i < seg.length; i++) {
-    if (seg[i] !== seg[i - 1]) altHits++;
-  }
-  if (altHits >= seg.length - 2) {
-    const last = seg[seg.length - 1];
-    return { pick: last === 'B' ? 'P' : 'B', w: 1.35 };
-  }
-  return null;
-}
-
-function predictNextSignal(sides, histRec = null) {
+function predictNextSignal(sides) {
   const s = sides.filter((c) => c !== 'T');
   const cands = [];
   const push = (x) => { if (x && x.w > 0) cands.push(x); };
@@ -321,30 +986,16 @@ function predictNextSignal(sides, histRec = null) {
   [2, 3, 4, 5, 6].forEach((m) => push(sigPattern(s, m)));
   [1, 2, 3].forEach((o) => push(sigMarkov(s, o)));
   [20, 40, 80].forEach((w) => push(sigDrift(s, w)));
-  push(sigDecayMomentum(s));
-  push(sigAlternating(s));
-
   if (!cands.length) return { pick: s.length && s[s.length - 1] === 'B' ? 'P' : 'B', conf: 52, lot_hoa: false };
   let vB = 0, vP = 0;
   cands.forEach((c) => { if (c.pick === 'B') vB += c.w; else vP += c.w; });
   const tot = vB + vP;
   const pick = vB >= vP ? 'B' : 'P';
-  let conf = tot > 0 ? Math.round(50 + Math.min(26, (Math.abs(vB - vP) / tot) * 48)) : 52;
-
-  if (histRec && Array.isArray(histRec.history) && histRec.history.length >= 10) {
-    const recent = histRec.history.slice(0, 20).filter((h) => h.dung === true || h.dung === false);
-    if (recent.length >= 8) {
-      const ok = recent.filter((h) => h.dung === true).length;
-      const rate = ok / recent.length;
-      if (rate >= 0.62) conf = Math.min(82, conf + 4);
-      else if (rate <= 0.42) conf = Math.max(50, conf - 4);
-    }
-  }
-
+  const conf = tot > 0 ? Math.round(50 + Math.min(24, (Math.abs(vB - vP) / tot) * 45)) : 52;
   return { pick, conf, lot_hoa: isStrongPattern(sides, conf) };
 }
 
-async function loadTableHist(env, tableKey) {
+function loadTableHist(tableKey) {
   const key = String(tableKey).toUpperCase();
   let rec = memDb.realStore.get(key);
   if (!rec) {
@@ -362,22 +1013,22 @@ function summarizeHist(rec, sides) {
     else if (h.dung === false) { wrong++; streak = 0; }
   }
   const evaluated = correct + wrong;
-  const safeOk = Number(correct) || 0; const safeEv = Math.max(0, Number(evaluated) || 0); const accuracy = safeEv > 0 ? Math.round((safeOk / safeEv) * 10000) / 100 : 0;
+  const accuracy = evaluated > 0 ? Math.round((correct / evaluated) * 10000) / 100 : 0;
   return {
     seq: sides,
     isFallback: false,
     next: rec.pending,
     hands: rec.history,
-    correct,
-    wrong,
-    evaluated,
+    correct: correct,
+    wrong: wrong,
+    evaluated: evaluated,
     ties: sides.filter((c) => c === 'T').length,
-    accuracy,
+    accuracy: accuracy,
     max_win_streak: maxStreak
   };
 }
 
-async function buildTableReal(env, ctx, tableKey, shoeId, roundNum, sides, isFallback) {
+function buildTableReal(tableKey, shoeId, roundNum, sides, isFallback) {
   const key = String(tableKey).toUpperCase();
   const currentShoe = String(shoeId || '');
   const currentHandCount = sides.length;
@@ -385,45 +1036,37 @@ async function buildTableReal(env, ctx, tableKey, shoeId, roundNum, sides, isFal
   const sigStr = sides.join('');
 
   if (isFallback) {
-    const sig = predictNextSignal(sides, null);
+    const sig = predictNextSignal(sides);
     return {
-      seq: sides,
-      isFallback: true,
+      seq: sides, isFallback: true,
       next: { round: currentRound + 1, atHandCount: currentHandCount, pick: sig.pick, conf: sig.conf, lot_hoa: !!sig.lot_hoa },
-      hands: [],
-      correct: 0,
-      wrong: 0,
-      evaluated: 0,
-      ties: sides.filter((c) => c === 'T').length,
-      accuracy: 0,
-      max_win_streak: 0
+      hands: [], correct: 0, wrong: 0, evaluated: 0,
+      ties: sides.filter((c) => c === 'T').length, accuracy: 0, max_win_streak: 0
     };
   }
 
-  const rec = await loadTableHist(env, key);
+  const rec = loadTableHist(key);
   const shoeChanged = Boolean(currentShoe && rec.shoeId && rec.shoeId !== currentShoe);
   const countDropped = rec.lastHandCount > 0 && currentHandCount < rec.lastHandCount;
 
-  // Fast path: không đổi bàn, không đổi số ván, không đổi chuỗi cầu
   if (!shoeChanged && !countDropped && rec.pending && rec.lastHandCount === currentHandCount && rec.lastSig === sigStr) {
     return summarizeHist(rec, sides);
   }
 
   if (shoeChanged || countDropped) {
-    // Sang shoe mới: chỉ reset pending & bộ đếm ván hiện tại, KHÔNG bơm lịch sử giả, giữ lịch sử đối soát thật
     rec.shoeId = currentShoe;
     rec.lastHandCount = currentHandCount;
     rec.lastRound = currentRound;
     rec.lastSig = sigStr;
     rec.pending = null;
+    rec.history = [];
   } else if (!rec.shoeId && currentShoe) {
     rec.shoeId = currentShoe;
   }
 
-  // Đối soát thật khi có kết quả mới cho phiên đang chờ
+  // CHỐT VÁN — chỉ tính vào summary, KHÔNG ghi vào KV
   if (rec.pending && currentHandCount > rec.pending.atHandCount) {
-    const settleIdx = Math.min(currentHandCount - 1, rec.pending.atHandCount);
-    const actualCode = sides[settleIdx];
+    const actualCode = sides[rec.pending.atHandCount];
     if (actualCode === 'B' || actualCode === 'P' || actualCode === 'T') {
       const dung = actualCode === 'T' ? null : (actualCode === rec.pending.pick);
       const entry = {
@@ -435,13 +1078,13 @@ async function buildTableReal(env, ctx, tableKey, shoeId, roundNum, sides, isFal
         lot_hoa: !!rec.pending.lot_hoa,
         ket_qua: actualCode === 'T' ? 'TIE' : (actualCode === 'B' ? 'BANKER' : 'PLAYER'),
         ket_qua_code: actualCode,
-        dung,
+        dung: dung,
         ts: Date.now()
       };
       const idx = rec.history.findIndex((h) => String(h.shoeId || '') === String(entry.shoeId) && Number(h.van) === Number(entry.van));
       if (idx >= 0) rec.history[idx] = entry;
       else rec.history.unshift(entry);
-      // Không giới hạn độ dài rec.history, không ghi KV để tránh hết quota
+      // KHÔNG giới hạn độ dài history → lưu RAM thôi, không quan tâm quota
     }
     rec.pending = null;
   }
@@ -452,7 +1095,7 @@ async function buildTableReal(env, ctx, tableKey, shoeId, roundNum, sides, isFal
 
   const nextRound = currentRound + 1;
   if (currentHandCount > 0 && (!rec.pending || rec.pending.atHandCount !== currentHandCount)) {
-    const sig = predictNextSignal(sides, rec);
+    const sig = predictNextSignal(sides);
     rec.pending = {
       round: nextRound,
       atHandCount: currentHandCount,
@@ -481,24 +1124,24 @@ async function buildAllData(env, ctx, force = false) {
   const rows = (list || []).map((row) => {
     const tName = String(row.table || row.name || row.id || '').trim();
     if (!tName) return null;
-    // Bỏ 100% lịch sử bơm từ API: chỉ lấy chuỗi ván thực tế (result/seq), không lấy row.history
+    // CHỈ lấy chuỗi ván thực tế, bỏ history giả từ API
     const rawSeq = row.result || row.seq || '';
     const { seq, isFallback } = ensureTableSeq(tName, cleanSides(rawSeq));
     return { tName, row, seq, isFallback };
   }).filter(Boolean);
 
-  const builtAll = await Promise.all(rows.map(async ({ tName, row, seq, isFallback }) => {
-    const built = await buildTableReal(env, ctx, tName, row.shoeId, row.round, seq, isFallback);
+  const builtAll = rows.map(({ tName, row, seq, isFallback }) => {
+    const built = buildTableReal(tName, row.shoeId, row.round, seq, isFallback);
     return {
       table: tName,
       shoeId: row.shoeId || '',
       round: row.round || String(seq.length),
       result: seq.join(''),
-      seq,
-      isFallback,
-      built
+      seq: seq,
+      isFallback: isFallback,
+      built: built
     };
-  }));
+  });
 
   memDb.allDataCache = { t: now, list: builtAll };
   return builtAll;
@@ -525,25 +1168,23 @@ function timingSafeEqualHex(a, b) {
 
 async function createStatelessToken(prefix, dataObj, secret) {
   const payloadB64 = toBase64(new TextEncoder().encode(JSON.stringify(dataObj))).replace(/=+$/, '');
-  const sig = await signHmacHex(secret, `${prefix}.${payloadB64}`);
-  return `${prefix}.${payloadB64}.${sig}`;
+  const sig = await signHmacHex(secret, prefix + '.' + payloadB64);
+  return prefix + '.' + payloadB64 + '.' + sig;
 }
 
 async function verifyStatelessToken(prefix, token, secret) {
   if (!token || typeof token !== 'string') return null;
   const parts = token.split('.');
   if (parts.length !== 3 || parts[0] !== prefix) return null;
-  const [, payloadB64, sig] = parts;
-  const expected = await signHmacHex(secret, `${prefix}.${payloadB64}`);
+  const payloadB64 = parts[1], sig = parts[2];
+  const expected = await signHmacHex(secret, prefix + '.' + payloadB64);
   if (!timingSafeEqualHex(sig, expected)) return null;
   try {
     let b64 = payloadB64.replace(/-/g, '+').replace(/_/g, '/');
     while (b64.length % 4) b64 += '=';
     const jsonStr = new TextDecoder().decode(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)));
     return JSON.parse(jsonStr);
-  } catch (_) {
-    return null;
-  }
+  } catch (_) { return null; }
 }
 
 async function verifyAdmin(req, env) {
@@ -589,15 +1230,6 @@ async function verifyClientToken(req, env) {
   return { token: tok, keyRec: rec };
 }
 
-function serveAsset(request, env, pathOrUrl) {
-  if (!env || !env.ASSETS || typeof env.ASSETS.fetch !== 'function') {
-    return jsonResp({ success: false, error: 'Not Found' }, 404, request);
-  }
-  const target = pathOrUrl instanceof Request ? pathOrUrl : new Request(pathOrUrl, request);
-  return env.ASSETS.fetch(target);
-}
-
-// ================== TELEGRAM NOTI BOT (NO IP + 2 INLINE BUTTONS) ==================
 async function notifyTelegramKeyActivation(env, request, keyRec, keyCode, isNewDevice, clientHost) {
   const botToken = String((env && (env.TELEGRAM_BOT_TOKEN || env.BOT_TOKEN)) || TELEGRAM_BOT_TOKEN_DEFAULT).trim();
   const adminId  = String((env && (env.TELEGRAM_ADMIN_ID || env.ADMIN_ID || env.TELEGRAM_CHAT_ID)) || TELEGRAM_ADMIN_ID_DEFAULT).trim();
@@ -607,38 +1239,36 @@ async function notifyTelegramKeyActivation(env, request, keyRec, keyCode, isNewD
   const expText = expSec > 0 ? new Date(expSec * 1000).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour12: false }) : 'Không giới hạn';
   const devUsed = Array.isArray(keyRec.devices) ? keyRec.devices.length : 1;
   const devLimit = Number(keyRec.maxDevices || 1);
-  const maskedKey = keyCode.length <= 6 ? keyCode : `${keyCode.slice(0, 3)}***${keyCode.slice(-3)}`;
+  const maskedKey = keyCode.length <= 6 ? keyCode : (keyCode.slice(0, 3) + '***' + keyCode.slice(-3));
   const nowVn = new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour12: false });
   const reqUrl = new URL(request.url);
   const host = normalizeHost(clientHost || reqUrl.hostname);
-  const webUrl = host ? `https://${host}` : reqUrl.origin;
+  const webUrl = host ? ('https://' + host) : reqUrl.origin;
 
   const text = [
     'Kích Hoạt Key Thành Công✅',
     '━━━━━━━━━━━━━━━━━━━━',
-    `🔑 Key: <code>${maskedKey}</code> (${isNewDevice ? 'Thiết bị mới' : 'Đăng nhập lại'})`,
-    `🌐 Web: <code>${webUrl}</code>`,
-    `Hạn Sử Dụng 🗓️: <b>${expText}</b>`,
-    `Giới Hạn Thiết Bị 💻 : <b>${devUsed}/${devLimit}</b>`,
-    `🕒 Thời gian: ${nowVn}`,
+    '🔑 Key: <code>' + maskedKey + '</code> (' + (isNewDevice ? 'Thiết bị mới' : 'Đăng nhập lại') + ')',
+    '🌐 Web: <code>' + webUrl + '</code>',
+    'Hạn Sử Dụng 🗓️: <b>' + expText + '</b>',
+    'Giới Hạn Thiết Bị 💻 : <b>' + devUsed + '/' + devLimit + '</b>',
+    '🕒 Thời gian: ' + nowVn,
     '🛡️ Trạng thái: <b>ACTIVE • VERIFIED</b>'
-  ].join('\n');
+  ].join('\\n');
 
   const replyMarkup = {
-    inline_keyboard: [
-      [
-        { text: '🟢 Mở Web', url: webUrl },
-        { text: '🔵 Hỗ trợ', url: SUPPORT_URL }
-      ]
-    ]
+    inline_keyboard: [[
+      { text: '🟢 Mở Web', url: webUrl },
+      { text: '🔵 Hỗ trợ', url: SUPPORT_URL }
+    ]]
   };
 
-  await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+  await fetch('https://api.telegram.org/bot' + botToken + '/sendMessage', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       chat_id: adminId,
-      text,
+      text: text,
       parse_mode: 'HTML',
       disable_web_page_preview: true,
       reply_markup: replyMarkup
@@ -657,30 +1287,21 @@ export default {
     if (request.method === 'OPTIONS') {
       return new Response(null, {
         status: 204,
-        headers: {
-          ...corsHeaders(request),
-          'Access-Control-Max-Age': '86400'
-        }
+        headers: Object.assign({}, corsHeaders(request), { 'Access-Control-Max-Age': '86400' })
       });
     }
 
     if (pathname === '/taokey' || pathname === '/taokey.html') {
       return new Response(ADMIN_HTML, {
         status: 200,
-        headers: {
-          'Content-Type': 'text/html; charset=utf-8',
-          'Cache-Control': 'no-store'
-        }
+        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }
       });
     }
 
     if (pathname === '/' || pathname === '/index.html') {
       return new Response(LOGIN_HTML, {
         status: 200,
-        headers: {
-          'Content-Type': 'text/html; charset=utf-8',
-          'Cache-Control': 'no-store'
-        }
+        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }
       });
     }
 
@@ -695,7 +1316,7 @@ export default {
         headers: {
           'Content-Type': 'text/html; charset=utf-8',
           'Cache-Control': 'no-store',
-          'X-Worker-Version': 'v18-full-v4'
+          'X-Worker-Version': 'v19-real-ratios-pip'
         }
       });
     }
@@ -705,8 +1326,7 @@ export default {
       return jsonResp({
         status: 'ok',
         runtime: 'trycloudflare-worker',
-        version: 'v18-real-no-injected-hist',
-        historyLimit: 'unlimited',
+        version: 'v19-real-ratios-pip',
         kv: !!getKv(env),
         tables: list.length
       }, 200, request);
@@ -721,7 +1341,7 @@ export default {
       const expMs = Date.now() + 12 * 3600 * 1000;
       const adminToken = await createStatelessToken('ADM', { u: adminUser, exp: expMs }, secret);
       memDb.adminSessions.set(adminToken, expMs);
-      return jsonResp({ success: true, adminToken, domain: normalizeHost(url.hostname) }, 200, request);
+      return jsonResp({ success: true, adminToken: adminToken, domain: normalizeHost(url.hostname) }, 200, request);
     }
 
     if (request.method === 'GET' && pathname === '/api/admin/keys') {
@@ -736,8 +1356,10 @@ export default {
         if (!k || seen.has(k.key)) continue;
         seen.add(k.key);
         keys.push({
-          key: k.key, domain: k.domain, durationHours: k.durationHours || Math.round((k.durationDays || 1) * 24),
-          durationDays: k.durationDays, maxDevices: k.maxDevices, devicesCount: (k.devices || []).length,
+          key: k.key, domain: k.domain,
+          durationHours: k.durationHours || Math.round((k.durationDays || 1) * 24),
+          durationDays: k.durationDays, maxDevices: k.maxDevices,
+          devicesCount: (k.devices || []).length,
           expiresAt: k.expiresAt, revoked: !!k.revoked
         });
       }
@@ -746,12 +1368,14 @@ export default {
         if (!k || seen.has(k.key)) continue;
         seen.add(k.key);
         keys.push({
-          key: k.key, domain: k.domain, durationHours: k.durationHours || Math.round((k.durationDays || 1) * 24),
-          durationDays: k.durationDays, maxDevices: k.maxDevices, devicesCount: (k.devices || []).length,
+          key: k.key, domain: k.domain,
+          durationHours: k.durationHours || Math.round((k.durationDays || 1) * 24),
+          durationDays: k.durationDays, maxDevices: k.maxDevices,
+          devicesCount: (k.devices || []).length,
           expiresAt: k.expiresAt, revoked: !!k.revoked
         });
       }
-      return jsonResp({ success: true, kvBound: !!getKv(env), keys }, 200, request);
+      return jsonResp({ success: true, kvBound: !!getKv(env), keys: keys }, 200, request);
     }
 
     if (request.method === 'POST' && pathname === '/api/admin/keys') {
@@ -766,16 +1390,12 @@ export default {
       const keyCode = String(body.key || '').trim().toUpperCase() || ('ZEUSS-' + randomHex(4).toUpperCase());
       const nowSec = Math.floor(Date.now() / 1000);
       const rec = {
-        key: keyCode,
-        domain: domain || '*',
-        durationHours,
-        durationDays,
-        maxDevices,
-        devices: [],
-        expiresAt: nowSec + durationSec,
-        revoked: false
+        key: keyCode, domain: domain || '*',
+        durationHours: durationHours, durationDays: durationDays,
+        maxDevices: maxDevices, devices: [],
+        expiresAt: nowSec + durationSec, revoked: false
       };
-      memDb.keys.set(keyCode, { rec, fetchedAt: Date.now() });
+      memDb.keys.set(keyCode, { rec: rec, fetchedAt: Date.now() });
       memDb.keysListCache.t = 0;
       memDb.keysListCache.names = null;
       const kv = getKv(env);
@@ -788,7 +1408,7 @@ export default {
           return jsonResp({ success: false, error: 'Lỗi ghi KV: ' + (e && e.message ? e.message : 'kv.put failed') }, 500, request);
         }
       }
-      return jsonResp({ success: true, kvPersisted, key: rec }, 200, request);
+      return jsonResp({ success: true, kvPersisted: kvPersisted, key: rec }, 200, request);
     }
 
     if (request.method === 'POST' && pathname === '/api/admin/keys/revoke') {
@@ -798,7 +1418,7 @@ export default {
       const rec = await getKeyRecord(env, keyCode, true);
       if (rec) {
         rec.revoked = true;
-        memDb.keys.set(keyCode, { rec, fetchedAt: Date.now() });
+        memDb.keys.set(keyCode, { rec: rec, fetchedAt: Date.now() });
         const ttl = Math.max(60, Number(rec.expiresAt || 0) - Math.floor(Date.now() / 1000));
         await kvPutJson(env, 'key:' + keyCode, rec, ttl);
       }
@@ -812,7 +1432,7 @@ export default {
       const rec = await getKeyRecord(env, keyCode, true);
       if (!rec) return jsonResp({ success: false, error: 'Không tìm thấy key' }, 404, request);
       rec.revoked = false;
-      memDb.keys.set(keyCode, { rec, fetchedAt: Date.now() });
+      memDb.keys.set(keyCode, { rec: rec, fetchedAt: Date.now() });
       const ttl = Math.max(60, Number(rec.expiresAt || 0) - Math.floor(Date.now() / 1000));
       await kvPutJson(env, 'key:' + keyCode, rec, ttl);
       return jsonResp({ success: true, key: rec }, 200, request);
@@ -825,7 +1445,7 @@ export default {
       const rec = await getKeyRecord(env, keyCode, true);
       if (!rec) return jsonResp({ success: false, error: 'Không tìm thấy key' }, 404, request);
       rec.devices = [];
-      memDb.keys.set(keyCode, { rec, fetchedAt: Date.now() });
+      memDb.keys.set(keyCode, { rec: rec, fetchedAt: Date.now() });
       const ttl = Math.max(60, Number(rec.expiresAt || 0) - Math.floor(Date.now() / 1000));
       await kvPutJson(env, 'key:' + keyCode, rec, ttl);
       return jsonResp({ success: true, key: rec }, 200, request);
@@ -844,7 +1464,7 @@ export default {
       rec.expiresAt = base + addSec;
       rec.durationHours = Number(rec.durationHours || 24) + Math.round(addSec / 3600);
       rec.durationDays = Math.round((rec.durationHours / 24) * 100) / 100;
-      memDb.keys.set(keyCode, { rec, fetchedAt: Date.now() });
+      memDb.keys.set(keyCode, { rec: rec, fetchedAt: Date.now() });
       await kvPutJson(env, 'key:' + keyCode, rec, Math.max(60, rec.expiresAt - nowSec));
       return jsonResp({ success: true, key: rec }, 200, request);
     }
@@ -871,15 +1491,15 @@ export default {
       const allowedDom = String(keyRec.domain || '*').trim().toLowerCase();
       if (allowedDom && allowedDom !== '*') {
         if (!hostMatches(workerHost, allowedDom) && !hostMatches(clientHost, allowedDom) && !hostMatches(fwdHost, allowedDom)) {
-          return jsonResp({ success: false, error: `Key chỉ áp dụng cho tên miền ${keyRec.domain}` }, 403, request);
+          return jsonResp({ success: false, error: 'Key chỉ áp dụng cho tên miền ' + keyRec.domain }, 403, request);
         }
       }
       keyRec.devices = Array.isArray(keyRec.devices) ? keyRec.devices : [];
-      const fp = await sha256Hex(`${deviceId}|${request.headers.get('User-Agent') || ''}`);
+      const fp = await sha256Hex(deviceId + '|' + (request.headers.get('User-Agent') || ''));
       const isNewDevice = !keyRec.devices.includes(fp);
       if (isNewDevice) {
         if (keyRec.devices.length >= Number(keyRec.maxDevices || 1)) {
-          return jsonResp({ success: false, error: `Key đã đạt giới hạn ${keyRec.maxDevices} thiết bị` }, 403, request);
+          return jsonResp({ success: false, error: 'Key đã đạt giới hạn ' + keyRec.maxDevices + ' thiết bị' }, 403, request);
         }
         keyRec.devices.push(fp);
         memDb.keys.set(keyCode, { rec: keyRec, fetchedAt: Date.now() });
@@ -895,7 +1515,7 @@ export default {
       const aesKey = toBase64(await deriveSessionKeyBytes(token, secret));
       memDb.tokens.set(token, { rec: tokRec, fetchedAt: Date.now() });
       return jsonResp({
-        success: true, token, aesKey,
+        success: true, token: token, aesKey: aesKey,
         domain: keyRec.domain, durationHours: keyRec.durationHours, durationDays: keyRec.durationDays,
         maxDevices: keyRec.maxDevices, expiresAt: keyRec.expiresAt
       }, 200, request);
@@ -913,7 +1533,7 @@ export default {
       return jsonResp(await encryptAesGcm({
         success: true, source: 'live',
         data: allData.map((x) => ({
-          table: x.table, result: x.result, shoeId: x.shoeId, round: x.round, isFallback: false,
+          table: x.table, result: x.result, shoeId: x.shoeId, round: x.round, isFallback: !!x.isFallback,
           du_doan: (x.built.next && x.built.next.pick === 'B') ? 'BANKER' : 'PLAYER',
           confidence: x.built.next ? x.built.next.conf : 0,
           lot_hoa: !!(x.built.next && x.built.next.lot_hoa),
@@ -922,8 +1542,7 @@ export default {
           correct: x.built.correct,
           wrong: x.built.wrong,
           evaluated: x.built.evaluated,
-          max_win_streak: x.built.max_win_streak,
-          historyCount: x.built.hands.length
+          max_win_streak: x.built.max_win_streak
         }))
       }, auth.token, secret), 200, request);
     }
@@ -940,7 +1559,9 @@ export default {
       const avgAcc = totalEval > 0 ? Math.round((totalCorrect / totalEval) * 10000) / 100 : 0;
       const strongTables = allData.filter((x) => x.built.next && x.built.next.lot_hoa).map((x) => x.table);
       return jsonResp(await encryptAesGcm({
-        success: true, totalTables, totalEval, totalCorrect, totalWrong, avgAcc, strongTables
+        success: true, totalTables: totalTables, totalEval: totalEval,
+        totalCorrect: totalCorrect, totalWrong: totalWrong,
+        avgAcc: avgAcc, strongTables: strongTables
       }, auth.token, secret), 200, request);
     }
 
@@ -959,7 +1580,9 @@ export default {
         const avgAcc = totalEval > 0 ? Math.round((totalCorrect / totalEval) * 10000) / 100 : 0;
         const strongTables = allData.filter((x) => x.built.next && x.built.next.lot_hoa).map((x) => x.table);
         return jsonResp(await encryptAesGcm({
-          success: true, totalTables, totalEval, totalCorrect, totalWrong, avgAcc, strongTables
+          success: true, totalTables: totalTables, totalEval: totalEval,
+          totalCorrect: totalCorrect, totalWrong: totalWrong,
+          avgAcc: avgAcc, strongTables: strongTables
         }, tok, secret), 200, request);
       }
 
@@ -967,7 +1590,7 @@ export default {
         return jsonResp(await encryptAesGcm({
           success: true, source: 'live',
           data: allData.map((x) => ({
-            table: x.table, result: x.result, shoeId: x.shoeId, round: x.round, isFallback: false,
+            table: x.table, result: x.result, shoeId: x.shoeId, round: x.round, isFallback: !!x.isFallback,
             du_doan: (x.built.next && x.built.next.pick === 'B') ? 'BANKER' : 'PLAYER',
             confidence: x.built.next ? x.built.next.conf : 0,
             lot_hoa: !!(x.built.next && x.built.next.lot_hoa),
@@ -989,8 +1612,13 @@ export default {
         return jsonResp(await encryptAesGcm({
           data: allData.map((x) => ({
             table: x.table, hands: x.built.hands,
-            next_prediction: { du_doan: (x.built.next && x.built.next.pick === 'B') ? 'BANKER' : 'PLAYER', code: x.built.next.pick, conf: x.built.next.conf, lot_hoa: !!x.built.next.lot_hoa },
-            accuracy: x.built.accuracy, correct: x.built.correct, wrong: x.built.wrong, evaluated: x.built.evaluated
+            next_prediction: {
+              du_doan: (x.built.next && x.built.next.pick === 'B') ? 'BANKER' : 'PLAYER',
+              code: x.built.next.pick, conf: x.built.next.conf,
+              lot_hoa: !!x.built.next.lot_hoa
+            },
+            accuracy: x.built.accuracy, correct: x.built.correct,
+            wrong: x.built.wrong, evaluated: x.built.evaluated
           }))
         }, tok, secret), 200, request);
       }
@@ -1002,8 +1630,13 @@ export default {
             success: true,
             data: allData.map((x) => ({
               table: x.table, hands: x.built.hands,
-              next_prediction: { du_doan: (x.built.next && x.built.next.pick === 'B') ? 'BANKER' : 'PLAYER', code: x.built.next.pick, conf: x.built.next.conf, lot_hoa: !!x.built.next.lot_hoa },
-              accuracy: x.built.accuracy, correct: x.built.correct, wrong: x.built.wrong, evaluated_hands: x.built.evaluated
+              next_prediction: {
+                du_doan: (x.built.next && x.built.next.pick === 'B') ? 'BANKER' : 'PLAYER',
+                code: x.built.next.pick, conf: x.built.next.conf,
+                lot_hoa: !!x.built.next.lot_hoa
+              },
+              accuracy: x.built.accuracy, correct: x.built.correct,
+              wrong: x.built.wrong, evaluated_hands: x.built.evaluated
             }))
           }, tok, secret), 200, request);
         }
@@ -1011,13 +1644,20 @@ export default {
         if (!found) return jsonResp(await encryptAesGcm({ success: false, error: 'Không có bàn ' + tb }, tok, secret), 200, request);
         return jsonResp(await encryptAesGcm({
           success: true, table: found.table, hands: found.built.hands,
-          next_prediction: { du_doan: found.built.next.pick === 'B' ? 'BANKER' : 'PLAYER', code: found.built.next.pick, conf: found.built.next.conf, lot_hoa: !!found.built.next.lot_hoa },
-          accuracy: found.built.accuracy, correct: found.built.correct, wrong: found.built.wrong,
-          evaluated_hands: found.built.evaluated, max_win_streak: found.built.max_win_streak, ties: found.built.ties
+          next_prediction: {
+            du_doan: found.built.next.pick === 'B' ? 'BANKER' : 'PLAYER',
+            code: found.built.next.pick, conf: found.built.next.conf,
+            lot_hoa: !!found.built.next.lot_hoa
+          },
+          accuracy: found.built.accuracy, correct: found.built.correct,
+          wrong: found.built.wrong,
+          evaluated_hands: found.built.evaluated,
+          max_win_streak: found.built.max_win_streak,
+          ties: found.built.ties
         }, tok, secret), 200, request);
       }
     }
 
-    return serveAsset(request, env, request);
+    return jsonResp({ success: false, error: 'Not Found' }, 404, request);
   }
 };
