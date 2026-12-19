@@ -1,90 +1,16 @@
-/* ============================================================
-   ZEUSS BCR — Cloudflare Worker (trycloudflare friendly)
-   KV-budget optimizer + Telegram notify + Real accuracy
-   ============================================================ */
-
 const FEED_URL = 'https://bcrsexy.onrender.com/api/baccarat';
 
-/* ---------- TTL cache ---------- */
+const FALLBACK_TABLES = [];
+const LOGIN_HTML = '<!doctype html>\n<html lang="vi">\n<head>\n  <meta charset="utf-8">\n  <meta name="viewport" content="width=device-width,initial-scale=1">\n  <title>Xác Thực Key</title>\n  <style>\n    *{box-sizing:border-box}\n    body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f7f5f0;font-family:system-ui,-apple-system,sans-serif;padding:16px}\n    .card{width:100%;max-width:380px;background:#fff;border:3px solid #111;box-shadow:6px 6px 0 #111;padding:24px}\n    h1{margin:0 0 12px;font-size:20px;letter-spacing:.5px}\n    p{margin:0 0 16px;font-size:13px;color:#444}\n    input{width:100%;padding:12px;border:2px solid #111;font-size:15px;font-weight:700;text-transform:uppercase;outline:none;margin-bottom:12px}\n    button{width:100%;padding:12px;border:2px solid #111;background:#ff3b6b;color:#fff;font-weight:800;font-size:15px;cursor:pointer;box-shadow:3px 3px 0 #111}\n    button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #111}\n    .msg{margin-top:12px;font-size:13px;font-weight:600;min-height:18px;color:#d00}\n  </style>\n</head>\n<body>\n  <div class="card" id="gate">\n    <h1>BACCARAT SEXY</h1>\n    <p>Nhập key bản quyền để mở giao diện dự đoán.</p>\n    <input id="keyInput" type="text" placeholder="ZEUSS-XXXX" autocomplete="off">\n    <button id="btnActivate">KÍCH HOẠT KEY</button>\n    <div class="msg" id="msg"></div>\n  </div>\n  <script>\n    const keyInput = document.getElementById(\'keyInput\');\n    const btn = document.getElementById(\'btnActivate\');\n    const msg = document.getElementById(\'msg\');\n\n    function getDeviceId() {\n      let id = localStorage.getItem(\'z_did\');\n      if (!id) { id = \'D_\' + Math.random().toString(36).slice(2, 12); localStorage.setItem(\'z_did\', id); }\n      return id;\n    }\n\n    async function loadProtectedApp(token, aesKey) {\n      const res = await fetch(\'/app-core\', {\n        headers: { \'Authorization\': \'Bearer \' + token }\n      });\n      if (!res.ok) throw new Error(\'Không tải được giao diện bảo mật\');\n      const html = await res.text();\n      try{sessionStorage.setItem(\'z_tok\',token);sessionStorage.setItem(\'z_aes\',aesKey);}catch(_){}\n      const injected=html.replace(\'<script>\',\'<script>window.__Z_TOK=\'+JSON.stringify(token)+\';window.__Z_AES=\'+JSON.stringify(aesKey)+\';\');\n      document.open();\n      document.write(injected);\n      document.close();\n    }\n\n    async function activate() {\n      const key = (keyInput.value || \'\').trim().toUpperCase();\n      if (!key) { msg.textContent = \'Vui lòng nhập key\'; return; }\n      msg.style.color = \'#111\';\n      msg.textContent = \'Đang xác thực key...\';\n      try {\n        let res = await fetch(\'/g/auth\', {\n          method: \'POST\',\n          headers: { \'Content-Type\': \'application/json\', \'X-Client-Host\': location.hostname },\n          body: JSON.stringify({ key, deviceId: getDeviceId(), domain: location.hostname })\n        });\n        if (res.status === 404) {\n          res = await fetch(\'/api/token\', {\n            method: \'POST\',\n            headers: { \'Content-Type\': \'application/json\', \'X-Client-Host\': location.hostname },\n            body: JSON.stringify({ key, deviceId: getDeviceId(), domain: location.hostname })\n          });\n        }\n        const rawText = await res.text();\n        let data = {};\n        try { data = rawText ? JSON.parse(rawText) : {}; } catch (_) { data = { error: rawText || \'Phản hồi không hợp lệ\' }; }\n        if (!res.ok || !data.success) {\n          msg.style.color = \'#d00\';\n          msg.textContent = data.error || \'Key không hợp lệ\';\n          return;\n        }\n        await loadProtectedApp(data.token, data.aesKey);\n      } catch (e) {\n        msg.style.color = \'#d00\';\n        msg.textContent = e.message || \'Lỗi kết nối\';\n      }\n    }\n\n    btn.addEventListener(\'click\', activate);\n    keyInput.addEventListener(\'keydown\', (e) => { if (e.key === \'Enter\') activate(); });\n\n    try{sessionStorage.removeItem(\'z_tok\');sessionStorage.removeItem(\'z_aes\');}catch(_){}\n  </script>\n</body>\n</html>';
+const APP_HTML = '<!doctype html>\n<html lang="vi">\n<head>\n  <meta charset="utf-8">\n  <meta name="viewport" content="width=device-width,initial-scale=1">\n  <title>BACCARAT SEXY - LIVE</title>\n  <style>\n    *{box-sizing:border-box}\n    body{margin:0;background:#f7f5f0;font-family:system-ui,-apple-system,sans-serif;padding:12px;color:#111}\n    .hdr{background:#fff;border:3px solid #111;box-shadow:5px 5px 0 #111;padding:14px;margin-bottom:14px}\n    .hdr h1{margin:0 0 10px;font-size:20px}\n    .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}\n    button,.pill{border:2px solid #111;background:#fff;padding:8px 12px;font-weight:800;font-size:13px;cursor:pointer;box-shadow:3px 3px 0 #111}\n    .pill.live{background:#dcfce7}\n    .pill.acc{background:#fef3c7}\n    .btn-logout{background:#ffe4e6}\n    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}\n    .card{background:#fff;border:3px solid #111;box-shadow:4px 4px 0 #111;padding:12px}\n    .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}\n    .tb{font-weight:900;font-size:16px}\n    .pred{display:inline-block;padding:4px 10px;border:2px solid #111;font-weight:900;font-size:13px;color:#fff}\n    .pred.B{background:#e11d48}\n    .pred.P{background:#2563eb}\n    .meta{font-size:12px;color:#333;font-weight:700;display:flex;justify-content:space-between;margin-top:6px}\n    .acc-row{margin-top:8px;padding:6px 8px;background:#f1f5f9;border:2px solid #111;font-size:12px;font-weight:800;display:flex;justify-content:space-between}\n    .lot{margin-top:6px;display:inline-block;background:#fde047;border:2px solid #111;padding:2px 6px;font-size:11px;font-weight:800}\n  </style>\n</head>\n<body>\n  <div class="hdr">\n    <h1>BACCARAT SEXY</h1>\n    <div class="bar">\n      <span class="pill live" id="statusPill">Đang tải...</span>\n      <span class="pill acc" id="accPill">Tỷ lệ thật: --% (--/--)</span>\n      <button id="btnRefresh">↻ LÀM MỚI</button>\n      <button class="btn-logout" id="btnLogout">THOÁT KEY</button>\n    </div>\n  </div>\n  <div class="grid" id="grid"></div>\n  <script>\n    const tok = window.__Z_TOK || (function(){try{return sessionStorage.getItem(\'z_tok\')||\'\';}catch(_){return \'\';}})();\n    const aesB64 = window.__Z_AES || (function(){try{return sessionStorage.getItem(\'z_aes\')||\'\';}catch(_){return \'\';}})();\n    const statusPill = document.getElementById(\'statusPill\');\n    const accPill = document.getElementById(\'accPill\');\n    const grid = document.getElementById(\'grid\');\n\n    function b64ToBytes(b64){\n      if(!b64 || typeof b64 !== \'string\') return new Uint8Array(0);\n      let s = b64.replace(/-/g, \'+\').replace(/_/g, \'/\').replace(/\\s+/g, \'\');\n      while(s.length % 4) s += \'=\';\n      const bin = atob(s);\n      const out = new Uint8Array(bin.length);\n      for(let i=0;i<bin.length;i++) out[i] = bin.charCodeAt(i);\n      return out;\n    }\n\n    async function decPayload(obj){\n      if(!obj || !obj.enc) return obj;\n      if(!aesB64) return { success: false, error: \'Thiếu AES key\' };\n      const keyBytes = b64ToBytes(aesB64);\n      const iv = b64ToBytes(obj.iv);\n      const tag = b64ToBytes(obj.tag);\n      const cipher = b64ToBytes(obj.cipher);\n      const combined = new Uint8Array(cipher.length + tag.length);\n      combined.set(cipher, 0);\n      combined.set(tag, cipher.length);\n      const ck = await crypto.subtle.importKey(\'raw\', keyBytes, {name:\'AES-GCM\'}, false, [\'decrypt\']);\n      const plain = await crypto.subtle.decrypt({name:\'AES-GCM\', iv}, ck, combined);\n      return JSON.parse(new TextDecoder().decode(plain));\n    }\n\n    async function fetchEnc(path){\n      const r = await fetch(path, { headers: { \'Authorization\': \'Bearer \' + tok } });\n      if(r.status === 401){ logout(); throw new Error(\'Hết phiên\'); }\n      const j = await r.json();\n      return decPayload(j);\n    }\n\n    function logout(){\n      window.__Z_TOK=\'\';window.__Z_AES=\'\';\n      try{sessionStorage.removeItem(\'z_tok\');sessionStorage.removeItem(\'z_aes\');}catch(_){}\n      location.href = \'/\';\n    }\n\n    async function tick(force){\n      try {\n        const q = force ? \'?force=1&_t=\' + Date.now() : \'?_t=\' + Date.now();\n        const [feed, sum] = await Promise.all([\n          fetchEnc(\'/api/dudoan\' + q),\n          fetchEnc(\'/api/summary\' + q)\n        ]);\n        const list = (feed && feed.data) || [];\n        statusPill.textContent = list.length + \' bàn hoạt động\';\n        const acc = sum && typeof sum.avgAcc === \'number\' ? sum.avgAcc : 0;\n        const ok = sum && sum.totalCorrect || 0;\n        const ev = sum && sum.totalEval || 0;\n        accPill.textContent = \'Tỷ lệ thật: \' + acc + \'% (\' + ok + \'/\' + ev + \')\';\n\n        grid.innerHTML = list.map(t => {\n          const isB = t.du_doan === \'BANKER\';\n          const tbAcc = typeof t.accuracy === \'number\' ? t.accuracy : 0;\n          const tbOk = t.correct || 0;\n          const tbEv = t.evaluated || 0;\n          return \'<div class="card">\'\n            + \'<div class="top"><span class="tb">Bàn \' + t.table + \'</span>\'\n            + \'<span class="pred \' + (isB ? \'B\' : \'P\') + \'">\' + t.du_doan + \'</span></div>\'\n            + \'<div class="meta"><span>Tin cậy: \' + t.confidence + \'%</span><span>Ván: \' + (t.round || \'-\') + \'</span></div>\'\n            + \'<div class="acc-row"><span>Tỷ lệ thật:</span><span>\' + tbAcc + \'% (\' + tbOk + \'/\' + tbEv + \')</span></div>\'\n            + (t.lot_hoa ? \'<span class="lot">Cầu mạnh / Lót Hoà</span>\' : \'\')\n            + \'</div>\';\n        }).join(\'\');\n      } catch (e) {\n        statusPill.textContent = (e && e.message) ? e.message : \'Lỗi tải dữ liệu\';\n      }\n    }\n\n    document.getElementById(\'btnRefresh\').onclick = () => tick(true);\n    document.getElementById(\'btnLogout\').onclick = logout;\n    tick(true);\n    setInterval(() => tick(false), 4500);\n  </script>\n</body>\n</html>';
+
 const TTL_TOKEN_CACHE_MS = 5 * 60 * 1000;
 const TTL_KEY_CACHE_MS   = 30 * 60 * 1000;
+const TTL_ADMIN_CACHE_MS = 15 * 60 * 1000;
 const TTL_KEYS_LIST_MS   = 10 * 60 * 1000;
 const TTL_FEED_CACHE_MS  = 4000;
 const TTL_DATA_CACHE_MS  = 3500;
-const KV_FLUSH_DEBOUNCE_MS = 2500;   // gộp ghi KV
-const HIST_MAX = 200;                // giới hạn history/bàn
 
-/* ---------- In-memory ---------- */
-const memDb = {
-  keys: new Map(),
-  tokens: new Map(),
-  realStore: new Map(),           // table -> rec (có _dirty, _lastFlush)
-  dirtyTables: new Set(),
-  flushTimer: null,
-  feedCache: { t: 0, list: [] },
-  allDataCache: { t: 0, list: null },
-  keysListCache: { t: 0, names: null }
-};
-
-/* ============================================================
-   KV HELPERS — chống hết quota
-   ============================================================ */
-function getKv(env) {
-  return (env && (env.KEYS_KV || env.ZEUSS_KV)) || null;
-}
-function kvGetJson(env, k, fallback = null) {
-  const kv = getKv(env);
-  if (!kv) return Promise.resolve(fallback);
-  return kv.get(k, { type: 'json' }).then(v => v === null ? fallback : v).catch(() => fallback);
-}
-function kvPutJson(env, k, val, ttlSec) {
-  const kv = getKv(env);
-  if (!kv) return Promise.resolve();
-  const opts = ttlSec && ttlSec > 0 ? { expirationTtl: Math.max(60, Math.floor(ttlSec)) } : undefined;
-  return kv.put(k, JSON.stringify(val), opts).catch(() => {});
-}
-
-/* Ghi KV có debounce: nhiều bàn đổi trong 2.5s chỉ ghi 1 lần/bàn */
-function markTableDirty(env, tableKey) {
-  memDb.dirtyTables.add(String(tableKey).toUpperCase());
-  if (memDb.flushTimer) return;
-  memDb.flushTimer = setTimeout(() => {
-    memDb.flushTimer = null;
-    const names = Array.from(memDb.dirtyTables);
-    memDb.dirtyTables.clear();
-    for (const tk of names) {
-      const rec = memDb.realStore.get(tk);
-      if (!rec || !rec._dirty) continue;
-      const hash = JSON.stringify([rec.shoeId, rec.lastHandCount, rec.pending && rec.pending.round, rec.history.length, rec.history[0] && rec.history[0].van]);
-      if (rec._lastFlush === hash) { rec._dirty = false; continue; }
-      rec._lastFlush = hash;
-      rec._dirty = false;
-      // history nén: chỉ giữ các field cần thiết
-      const slim = {
-        shoeId: rec.shoeId,
-        lastHandCount: rec.lastHandCount,
-        pending: rec.pending,
-        history: rec.history.slice(0, HIST_MAX)
-      };
-      kvPutJson(env, 'hist:' + tk, slim, 0);
-    }
-  }, KV_FLUSH_DEBOUNCE_MS);
-}
-
-async function loadTableRec(env, tableKey) {
-  const key = String(tableKey).toUpperCase();
-  let rec = memDb.realStore.get(key);
-  if (!rec) {
-    const kvRec = await kvGetJson(env, 'hist:' + key, null);
-    rec = kvRec || { shoeId: '', lastHandCount: 0, pending: null, history: [], _dirty: false, _lastFlush: '' };
-    memDb.realStore.set(key, rec);
-  }
-  return rec;
-}
-
-/* ============================================================
-   RATE LIMIT
-   ============================================================ */
 const rateBuckets = new Map();
 function allowRate(req, scope, limit = 30, windowSec = 60) {
   const ip = req.headers.get('CF-Connecting-IP') || req.headers.get('X-Forwarded-For') || '0.0.0.0';
@@ -100,55 +26,125 @@ function allowRate(req, scope, limit = 30, windowSec = 60) {
   return true;
 }
 
-/* ============================================================
-   UTILS
-   ============================================================ */
-function normalizeHost(raw) {
-  return String(raw || '').trim().toLowerCase()
-    .replace(/^https?:\/\//, '').replace(/\/.*$/, '').replace(/:\d+$/, '');
+const memDb = {
+  keys: new Map(),         // code -> { rec, fetchedAt }
+  tokens: new Map(),       // tok  -> { rec, fetchedAt }
+  adminSessions: new Map(),// tok  -> expMs
+  realStore: new Map(),    // table -> { shoeId, lastHandCount, lastRound, lastSig, pending, history (unlimited) }
+  feedCache: { t: 0, list: [] },
+  allDataCache: { t: 0, list: null },
+  keysListCache: { t: 0, names: null }
+};
+
+function getKv(env) {
+  return (env && (env.KEYS_KV || env.ZEUSS_KV)) || null;
 }
+
+function kvGetJson(env, k, fallback = null) {
+  const kv = getKv(env);
+  if (!kv) return Promise.resolve(fallback);
+  return kv.get(k, { type: 'json' }).then((v) => (v === null ? fallback : v)).catch(() => fallback);
+}
+
+function kvPutJson(env, k, val, ttlSec) {
+  const kv = getKv(env);
+  if (!kv) return Promise.resolve();
+  const opts = ttlSec && ttlSec > 0 ? { expirationTtl: Math.max(60, Math.floor(ttlSec)) } : undefined;
+  return kv.put(k, JSON.stringify(val), opts).catch(() => {});
+}
+
+function kvDelete(env, k) {
+  const kv = getKv(env);
+  if (!kv) return Promise.resolve();
+  return kv.delete(k).catch(() => {});
+}
+
+async function kvListAllKeys(env, force = false) {
+  const now = Date.now();
+  if (!force && memDb.keysListCache.names && now - memDb.keysListCache.t < TTL_KEYS_LIST_MS) {
+    return memDb.keysListCache.names;
+  }
+  const kv = getKv(env);
+  if (!kv) {
+    const names = Array.from(memDb.keys.keys()).map((k) => 'key:' + k);
+    memDb.keysListCache = { t: now, names };
+    return names;
+  }
+  const out = [];
+  let cursor = undefined;
+  do {
+    const page = await kv.list({ prefix: 'key:', cursor });
+    for (const item of (page.keys || [])) out.push(item.name);
+    cursor = page.list_complete ? undefined : page.cursor;
+  } while (cursor);
+  memDb.keysListCache = { t: now, names: out };
+  return out;
+}
+
+function normalizeHost(raw) {
+  return String(raw || '')
+    .trim()
+    .toLowerCase()
+    .replace(/^https?:\/\//, '')
+    .replace(/\/.*$/, '')
+    .replace(/:\d+$/, '');
+}
+
 function hostMatches(candidate, allowed) {
-  const c = normalizeHost(candidate), a = normalizeHost(allowed);
+  const c = normalizeHost(candidate);
+  const a = normalizeHost(allowed);
   if (!a || a === '*') return true;
   if (!c) return false;
   return c === a || c.endsWith('.' + a);
 }
+
 function randomHex(bytes = 24) {
   const arr = new Uint8Array(bytes);
   crypto.getRandomValues(arr);
-  return Array.from(arr, b => b.toString(16).padStart(2, '0')).join('');
+  return Array.from(arr, (b) => b.toString(16).padStart(2, '0')).join('');
 }
+
 async function sha256Bytes(text) {
-  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  const enc = new TextEncoder().encode(text);
+  const buf = await crypto.subtle.digest('SHA-256', enc);
   return new Uint8Array(buf);
 }
+
 async function sha256Hex(text) {
   const bytes = await sha256Bytes(text);
-  return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 }
+
 function toBase64(bytes) {
   let s = '';
   for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
   return btoa(s);
 }
+
 async function deriveSessionKeyBytes(token, secret) {
   return sha256Bytes(`${secret}:${token}`);
 }
+
 async function encryptAesGcm(obj, token, secret) {
   const keyBytes = await deriveSessionKeyBytes(token, secret);
   const cryptoKey = await crypto.subtle.importKey('raw', keyBytes, { name: 'AES-GCM' }, false, ['encrypt']);
-  const iv = new Uint8Array(12); crypto.getRandomValues(iv);
+  const iv = new Uint8Array(12);
+  crypto.getRandomValues(iv);
   const plain = new TextEncoder().encode(JSON.stringify(obj));
   const encBuf = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, cryptoKey, plain);
   const encBytes = new Uint8Array(encBuf);
   const tagLen = 16;
+  const cipherBytes = encBytes.slice(0, encBytes.length - tagLen);
+  const tagBytes = encBytes.slice(encBytes.length - tagLen);
   return {
-    enc: true, alg: 'AES-256-GCM',
+    enc: true,
+    alg: 'AES-256-GCM',
     iv: toBase64(iv),
-    tag: toBase64(encBytes.slice(encBytes.length - tagLen)),
-    cipher: toBase64(encBytes.slice(0, encBytes.length - tagLen))
+    tag: toBase64(tagBytes),
+    cipher: toBase64(cipherBytes)
   };
 }
+
 function corsHeaders(request) {
   const origin = request ? (request.headers.get('Origin') || '*') : '*';
   return {
@@ -158,6 +154,7 @@ function corsHeaders(request) {
     'Vary': 'Origin'
   };
 }
+
 function jsonResp(obj, status = 200, request = null) {
   return new Response(JSON.stringify(obj), {
     status,
@@ -169,126 +166,7 @@ function jsonResp(obj, status = 200, request = null) {
     }
   });
 }
-function getBearer(req) {
-  const auth = String(req.headers.get('Authorization') || '');
-  return auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
-}
 
-/* ============================================================
-   STATELESS TOKEN (HMAC)
-   ============================================================ */
-async function signHmacHex(secret, payload) {
-  const enc = new TextEncoder();
-  const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-  const sig = await crypto.subtle.sign('HMAC', key, enc.encode(payload));
-  return Array.from(new Uint8Array(sig), b => b.toString(16).padStart(2, '0')).join('');
-}
-function timingSafeEqualHex(a, b) {
-  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return diff === 0;
-}
-async function createStatelessToken(prefix, dataObj, secret) {
-  const payloadB64 = toBase64(new TextEncoder().encode(JSON.stringify(dataObj))).replace(/=+$/, '');
-  const sig = await signHmacHex(secret, `${prefix}.${payloadB64}`);
-  return `${prefix}.${payloadB64}.${sig}`;
-}
-async function verifyStatelessToken(prefix, token, secret) {
-  if (!token || typeof token !== 'string') return null;
-  const parts = token.split('.');
-  if (parts.length !== 3 || parts[0] !== prefix) return null;
-  const [, payloadB64, sig] = parts;
-  const expected = await signHmacHex(secret, `${prefix}.${payloadB64}`);
-  if (!timingSafeEqualHex(sig, expected)) return null;
-  try {
-    let b64 = payloadB64.replace(/-/g, '+').replace(/_/g, '/');
-    while (b64.length % 4) b64 += '=';
-    return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b64), c => c.charCodeAt(0))));
-  } catch (_) { return null; }
-}
-async function getKeyRecord(env, keyCode, forceKv = false) {
-  const code = String(keyCode || '').trim().toUpperCase();
-  if (!code) return null;
-  const now = Date.now();
-  const cached = memDb.keys.get(code);
-  if (!forceKv && cached && now - cached.fetchedAt < TTL_KEY_CACHE_MS) return cached.rec;
-  const kvRec = await kvGetJson(env, 'key:' + code, null);
-  if (kvRec) { memDb.keys.set(code, { rec: kvRec, fetchedAt: now }); return kvRec; }
-  return cached ? cached.rec : null;
-}
-async function verifyClientToken(req, env) {
-  const tok = getBearer(req);
-  if (!tok) return null;
-  const secret = (env && env.MASTER_KEY_SECRET) || '';
-  if (!secret) return null;
-  const rec = await verifyStatelessToken('TOK', tok, secret);
-  if (!rec || !rec.key) return null;
-  if (Math.floor(Date.now() / 1000) > Number(rec.expiresAt || 0)) return null;
-  const cached = memDb.keys.get(String(rec.key).toUpperCase());
-  if (cached && cached.rec && cached.rec.revoked) return null;
-  const urlHost = normalizeHost(new URL(req.url).hostname);
-  const fwdHost = normalizeHost(req.headers.get('X-Forwarded-Host') || req.headers.get('X-Client-Host') || '');
-  const allowed = String(rec.domain || '*').trim().toLowerCase();
-  if (allowed && allowed !== '*') {
-    if (!hostMatches(urlHost, allowed) && !hostMatches(fwdHost, allowed)) return null;
-  }
-  return { token: tok, keyRec: rec };
-}
-
-/* ============================================================
-   TELEGRAM NOTIFY — đúng format yêu cầu
-   ============================================================ */
-async function notifyTelegramKeyActivation(env, request, keyRec, keyCode, isNewDevice, clientHost, webOrigin) {
-  const botToken = String((env && (env.TELEGRAM_BOT_TOKEN || env.BOT_TOKEN)) || '').trim();
-  const adminId  = String((env && (env.TELEGRAM_ADMIN_ID || env.ADMIN_ID || env.TELEGRAM_CHAT_ID)) || '').trim();
-  if (!botToken || !adminId) return;
-
-  const ip = String(request.headers.get('CF-Connecting-IP') || request.headers.get('X-Forwarded-For') || 'Unknown').split(',')[0].trim();
-  let ipInfo = ip;
-  if (ip && ip !== 'Unknown') {
-    try {
-      const r = await fetch(`https://ipapi.co/${ip}/json/`, { headers: { 'User-Agent': 'zeuss-bcr/1.0' } });
-      if (r.ok) {
-        const j = await r.json();
-        const city = j.city || ''; const country = j.country_name || '';
-        if (city || country) ipInfo = `${ip} (${[city, country].filter(Boolean).join(', ')})`;
-      }
-    } catch (_) {}
-  }
-
-  const ua = String(request.headers.get('User-Agent') || 'Unknown').slice(0, 90);
-  const expSec = Number(keyRec.expiresAt || 0);
-  const expText = expSec > 0 ? new Date(expSec * 1000).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) : 'Không giới hạn';
-  const devUsed = Array.isArray(keyRec.devices) ? keyRec.devices.length : 1;
-  const devLimit = Number(keyRec.maxDevices || 1);
-  const maskedKey = keyCode.length <= 6 ? keyCode : `${keyCode.slice(0, 3)}***${keyCode.slice(-3)}`;
-  const nowVn = new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
-  const webUrl = webOrigin || `https://${clientHost || 'worker'}`;
-
-  const text = [
-    'Kích Hoạt Key Thành Công✅',
-    '━━━━━━━━━━━━━━━━━━━━',
-    `🔑 Key: <b>${maskedKey}</b> (${isNewDevice ? 'Thiết bị mới' : 'Đăng nhập lại'})`,
-    `🌐 Web: <code>${webUrl}</code>`,
-    `IP📌: <code>${ipInfo}</code>`,
-    `Hạn Sử Dụng 🗓️: <b>${expText}</b>`,
-    `Giới Hạn Thiết Bị 💻 : <b>${devUsed}/${devLimit}</b>`,
-    `📱 Thiết bị: <code>${ua}</code>`,
-    `🕒 Thời gian: ${nowVn}`,
-    '🛡️ Trạng thái: <b>ACTIVE • VERIFIED</b>'
-  ].join('\n');
-
-  await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ chat_id: adminId, text, parse_mode: 'HTML', disable_web_page_preview: true })
-  }).catch(() => {});
-}
-
-/* ============================================================
-   UPSTREAM FEED
-   ============================================================ */
 function normalizeUpstreamList(parsed) {
   if (Array.isArray(parsed)) return parsed;
   if (parsed && Array.isArray(parsed.data)) return parsed.data;
@@ -298,10 +176,13 @@ function normalizeUpstreamList(parsed) {
   if (parsed && parsed.tables && Array.isArray(parsed.tables)) return parsed.tables;
   return [];
 }
+
 async function fetchUpstreamFeed(env, force = false) {
   const now = Date.now();
   const feedUrl = (env && env.FEED_URL) || FEED_URL;
-  if (!force && memDb.feedCache.list.length && now - memDb.feedCache.t < TTL_FEED_CACHE_MS) return memDb.feedCache.list;
+  if (!force && memDb.feedCache.list.length && now - memDb.feedCache.t < TTL_FEED_CACHE_MS) {
+    return memDb.feedCache.list;
+  }
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 5000);
@@ -312,20 +193,26 @@ async function fetchUpstreamFeed(env, force = false) {
     clearTimeout(timer);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const parsed = await res.json();
-    const list = normalizeUpstreamList(parsed).filter(r => r && (r.table || r.name || r.id));
-    if (list.length) { memDb.feedCache = { t: now, list }; return list; }
+    const list = normalizeUpstreamList(parsed).filter((r) => r && (r.table || r.name || r.id));
+    if (list.length) {
+      memDb.feedCache = { t: now, list };
+      return list;
+    }
   } catch (_) {}
   return memDb.feedCache.list.length ? memDb.feedCache.list : [];
 }
+
 function cleanSides(raw) {
-  return String(raw || '').toUpperCase().split('').filter(c => c === 'B' || c === 'P' || c === 'T');
+  return String(raw || '').toUpperCase().split('').filter((c) => c === 'B' || c === 'P' || c === 'T');
 }
 
-/* ============================================================
-   THUẬT TOÁN BACCARAT (GIỮ NGUYÊN)
-   ============================================================ */
+function ensureTableSeq(tableName, rawSides) {
+  const seq = Array.isArray(rawSides) ? rawSides : [];
+  return { seq, isFallback: false };
+}
+
 function isStrongPattern(sides, conf) {
-  const s = sides.filter(c => c !== 'T');
+  const s = sides.filter((c) => c !== 'T');
   if (s.length < 7) return false;
   const last = s[s.length - 1];
   let run = 1;
@@ -334,17 +221,22 @@ function isStrongPattern(sides, conf) {
   if (s.length >= 8 && conf >= 70) {
     const t8 = s.slice(-8);
     let alt = true;
-    for (let j = 1; j < t8.length; j++) if (t8[j] === t8[j - 1]) { alt = false; break; }
+    for (let j = 1; j < t8.length; j++) {
+      if (t8[j] === t8[j - 1]) { alt = false; break; }
+    }
     if (alt) return true;
   }
   if (s.length >= 8 && conf >= 72) {
     const t8b = s.slice(-8);
-    const isPairRun = t8b[0] === t8b[1] && t8b[2] === t8b[3] && t8b[4] === t8b[5] && t8b[6] === t8b[7]
-      && t8b[1] !== t8b[2] && t8b[3] !== t8b[4] && t8b[5] !== t8b[6];
+    const isPairRun =
+      t8b[0] === t8b[1] && t8b[2] === t8b[3] &&
+      t8b[4] === t8b[5] && t8b[6] === t8b[7] &&
+      t8b[1] !== t8b[2] && t8b[3] !== t8b[4] && t8b[5] !== t8b[6];
     if (isPairRun) return true;
   }
   return false;
 }
+
 function sigMarkov(s, order) {
   if (s.length <= order + 1) return null;
   const last = s.slice(-order).join('');
@@ -358,6 +250,7 @@ function sigMarkov(s, order) {
   if (tot < 3) return null;
   return { pick: cB >= cP ? 'B' : 'P', w: Math.min(2, (Math.abs(cB - cP) / tot) * 1.8 + tot * 0.06) };
 }
+
 function sigBet(s) {
   if (!s.length) return null;
   const last = s[s.length - 1];
@@ -365,6 +258,7 @@ function sigBet(s) {
   for (let i = s.length - 2; i >= 0 && s[i] === last; i--) n++;
   return { pick: n >= 3 ? (last === 'B' ? 'P' : 'B') : last, w: n >= 4 ? 1.5 : (n >= 3 ? 1.1 : 0.6) };
 }
+
 function sigPattern(s, m) {
   if (s.length < m + 3) return null;
   const suf = s.slice(-m).join('');
@@ -378,6 +272,7 @@ function sigPattern(s, m) {
   if (hits < 2) return null;
   return { pick: cB >= cP ? 'B' : 'P', w: Math.min(1.6, (Math.abs(cB - cP) / hits) * 1.6 + 0.2) };
 }
+
 function sigDrift(s, win) {
   const seg = s.slice(-win);
   if (seg.length < Math.max(8, win * 0.5)) return null;
@@ -387,26 +282,34 @@ function sigDrift(s, win) {
   if (b === p) return null;
   return { pick: b > p ? 'P' : 'B', w: Math.min(1.5, Math.abs(b - p) / seg.length * 2) };
 }
+
 function predictNextSignal(sides) {
-  const s = sides.filter(c => c !== 'T');
+  const s = sides.filter((c) => c !== 'T');
   const cands = [];
-  const push = x => { if (x && x.w > 0) cands.push(x); };
+  const push = (x) => { if (x && x.w > 0) cands.push(x); };
   push(sigBet(s));
-  [2, 3, 4, 5, 6].forEach(m => push(sigPattern(s, m)));
-  [1, 2, 3].forEach(o => push(sigMarkov(s, o)));
-  [20, 40, 80].forEach(w => push(sigDrift(s, w)));
+  [2, 3, 4, 5, 6].forEach((m) => push(sigPattern(s, m)));
+  [1, 2, 3].forEach((o) => push(sigMarkov(s, o)));
+  [20, 40, 80].forEach((w) => push(sigDrift(s, w)));
   if (!cands.length) return { pick: s.length && s[s.length - 1] === 'B' ? 'P' : 'B', conf: 52, lot_hoa: false };
   let vB = 0, vP = 0;
-  cands.forEach(c => { if (c.pick === 'B') vB += c.w; else vP += c.w; });
+  cands.forEach((c) => { if (c.pick === 'B') vB += c.w; else vP += c.w; });
   const tot = vB + vP;
   const pick = vB >= vP ? 'B' : 'P';
   const conf = tot > 0 ? Math.round(50 + Math.min(24, (Math.abs(vB - vP) / tot) * 45)) : 52;
   return { pick, conf, lot_hoa: isStrongPattern(sides, conf) };
 }
 
-/* ============================================================
-   REAL-TIME RECONCILIATION (không bơm lịch sử giả)
-   ============================================================ */
+async function loadTableHist(env, tableKey) {
+  const key = String(tableKey).toUpperCase();
+  let rec = memDb.realStore.get(key);
+  if (!rec) {
+    rec = { shoeId: '', lastHandCount: 0, lastRound: 0, lastSig: '', pending: null, history: [] };
+    memDb.realStore.set(key, rec);
+  }
+  return rec;
+}
+
 function summarizeHist(rec, sides) {
   let correct = 0, wrong = 0, streak = 0, maxStreak = 0;
   for (let i = rec.history.length - 1; i >= 0; i--) {
@@ -415,46 +318,64 @@ function summarizeHist(rec, sides) {
     else if (h.dung === false) { wrong++; streak = 0; }
   }
   const evaluated = correct + wrong;
-  const accuracy = evaluated > 0 ? Math.round((correct / evaluated) * 10000) / 100 : null;
+  const accuracy = evaluated > 0 ? Math.round((correct / evaluated) * 10000) / 100 : 0;
   return {
     seq: sides,
+    isFallback: false,
     next: rec.pending,
     hands: rec.history,
-    correct, wrong, evaluated,
-    ties: sides.filter(c => c === 'T').length,
+    correct,
+    wrong,
+    evaluated,
+    ties: sides.filter((c) => c === 'T').length,
     accuracy,
     max_win_streak: maxStreak
   };
 }
 
-async function buildTableReal(env, tableKey, shoeId, roundNum, sides) {
+async function buildTableReal(env, ctx, tableKey, shoeId, roundNum, sides, isFallback) {
   const key = String(tableKey).toUpperCase();
   const currentShoe = String(shoeId || '');
   const currentHandCount = sides.length;
   const currentRound = Number(roundNum || currentHandCount || 0);
+  const sigStr = sides.join('');
 
-  const rec = await loadTableRec(env, key);
+  if (isFallback) {
+    const sig = predictNextSignal(sides);
+    return {
+      seq: sides,
+      isFallback: true,
+      next: { round: currentRound + 1, atHandCount: currentHandCount, pick: sig.pick, conf: sig.conf, lot_hoa: !!sig.lot_hoa },
+      hands: [],
+      correct: 0,
+      wrong: 0,
+      evaluated: 0,
+      ties: sides.filter((c) => c === 'T').length,
+      accuracy: 0,
+      max_win_streak: 0
+    };
+  }
+
+  const rec = await loadTableHist(env, key);
   const shoeChanged = Boolean(currentShoe && rec.shoeId && rec.shoeId !== currentShoe);
   const countDropped = rec.lastHandCount > 0 && currentHandCount < rec.lastHandCount;
 
-  // Fast path: không đổi gì
-  if (!shoeChanged && !countDropped && rec.pending &&
-      rec.lastHandCount === currentHandCount) {
+  // Fast path: không đổi bàn, không đổi số ván, không đổi chuỗi cầu -> không chạm KV
+  if (!shoeChanged && !countDropped && rec.pending && rec.lastHandCount === currentHandCount && rec.lastSig === sigStr) {
     return summarizeHist(rec, sides);
   }
 
   if (shoeChanged || countDropped) {
+    // Sang shoe mới: chỉ reset pending & bộ đếm ván hiện tại, giữ nguyên lịch sử đối soát thật
     rec.shoeId = currentShoe;
     rec.lastHandCount = currentHandCount;
+    rec.lastRound = currentRound;
+    rec.lastSig = sigStr;
     rec.pending = null;
-    rec.history = [];
-    rec._dirty = true;
-    markTableDirty(env, key);
   } else if (!rec.shoeId && currentShoe) {
     rec.shoeId = currentShoe;
   }
 
-  // Đối soát pending
   if (rec.pending && currentHandCount > rec.pending.atHandCount) {
     const actualCode = sides[rec.pending.atHandCount];
     if (actualCode === 'B' || actualCode === 'P' || actualCode === 'T') {
@@ -470,22 +391,23 @@ async function buildTableReal(env, tableKey, shoeId, roundNum, sides) {
         ket_qua_code: actualCode,
         dung
       };
-      const idx = rec.history.findIndex(h => String(h.shoeId || '') === String(entry.shoeId) && Number(h.van) === Number(entry.van));
-      if (idx >= 0) rec.history[idx] = entry; else rec.history.unshift(entry);
-      if (rec.history.length > HIST_MAX) rec.history = rec.history.slice(0, HIST_MAX);
-      rec._dirty = true;
-      markTableDirty(env, key);
+      const idx = rec.history.findIndex((h) => String(h.shoeId || '') === String(entry.shoeId) && Number(h.van) === Number(entry.van));
+      if (idx >= 0) rec.history[idx] = entry;
+      else rec.history.unshift(entry);
+      // Không giới hạn độ dài rec.history (lưu không giới hạn trong RAM / KV nếu bật)
     }
     rec.pending = null;
   }
 
   rec.lastHandCount = currentHandCount;
+  rec.lastRound = currentRound;
+  rec.lastSig = sigStr;
 
-  // Chốt kèo mới
+  const nextRound = currentRound + 1;
   if (currentHandCount > 0 && (!rec.pending || rec.pending.atHandCount !== currentHandCount)) {
     const sig = predictNextSignal(sides);
     rec.pending = {
-      round: currentRound + 1,
+      round: nextRound,
       atHandCount: currentHandCount,
       pick: sig.pick,
       conf: sig.conf,
@@ -493,34 +415,39 @@ async function buildTableReal(env, tableKey, shoeId, roundNum, sides) {
       status: 'PENDING',
       status_label: '⏳'
     };
-    rec._dirty = true;
-    markTableDirty(env, key);
   } else if (rec.pending) {
+    rec.pending.status = 'PENDING';
+    rec.pending.status_label = '⏳';
     rec.pending.lot_hoa = isStrongPattern(sides, rec.pending.conf);
   }
 
+  memDb.realStore.set(key, rec);
   return summarizeHist(rec, sides);
 }
 
-async function buildAllData(env, force = false) {
+async function buildAllData(env, ctx, force = false) {
   const now = Date.now();
-  if (!force && memDb.allDataCache.list && now - memDb.allDataCache.t < TTL_DATA_CACHE_MS) return memDb.allDataCache.list;
+  if (!force && memDb.allDataCache.list && now - memDb.allDataCache.t < TTL_DATA_CACHE_MS) {
+    return memDb.allDataCache.list;
+  }
   const list = await fetchUpstreamFeed(env, force);
-  const rows = (list || []).map(row => {
+  const rows = (list || []).map((row) => {
     const tName = String(row.table || row.name || row.id || '').trim();
     if (!tName) return null;
-    const seq = cleanSides(row.result || row.seq || row.history || '');
-    return { tName, row, seq };
+    const { seq, isFallback } = ensureTableSeq(tName, cleanSides(row.result || row.seq || row.history || ''));
+    return { tName, row, seq, isFallback };
   }).filter(Boolean);
 
-  const builtAll = await Promise.all(rows.map(async ({ tName, row, seq }) => {
-    const built = await buildTableReal(env, tName, row.shoeId, row.round, seq);
+  const builtAll = await Promise.all(rows.map(async ({ tName, row, seq, isFallback }) => {
+    const built = await buildTableReal(env, ctx, tName, row.shoeId, row.round, seq, isFallback);
     return {
       table: tName,
       shoeId: row.shoeId || '',
       round: row.round || String(seq.length),
       result: seq.join(''),
-      seq, built
+      seq,
+      isFallback,
+      built
     };
   }));
 
@@ -528,135 +455,144 @@ async function buildAllData(env, force = false) {
   return builtAll;
 }
 
-/* ============================================================
-   HTML: LOGIN + APP (giữ giao diện, bỏ history ảo, hiện --%)
-   ============================================================ */
-const LOGIN_HTML = `<!doctype html><html lang="vi"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Xác Thực Key</title>
-<style>
-*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f7f5f0;font-family:system-ui,-apple-system,sans-serif;padding:16px}
-.card{width:100%;max-width:380px;background:#fff;border:3px solid #111;box-shadow:6px 6px 0 #111;padding:24px}
-h1{margin:0 0 12px;font-size:20px;letter-spacing:.5px}p{margin:0 0 16px;font-size:13px;color:#444}
-input{width:100%;padding:12px;border:2px solid #111;font-size:15px;font-weight:700;text-transform:uppercase;outline:none;margin-bottom:12px}
-button{width:100%;padding:12px;border:2px solid #111;background:#ff3b6b;color:#fff;font-weight:800;font-size:15px;cursor:pointer;box-shadow:3px 3px 0 #111}
-button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #111}
-.msg{margin-top:12px;font-size:13px;font-weight:600;min-height:18px;color:#d00}
-</style></head><body>
-<div class="card" id="gate">
-<h1>BACCARAT SEXY</h1><p>Nhập key bản quyền để mở giao diện dự đoán.</p>
-<input id="keyInput" type="text" placeholder="ZEUSS-XXXX" autocomplete="off">
-<button id="btnActivate">KÍCH HOẠT KEY</button>
-<div class="msg" id="msg"></div></div>
-<script>
-const keyInput=document.getElementById('keyInput'),btn=document.getElementById('btnActivate'),msg=document.getElementById('msg');
-function getDeviceId(){let id=localStorage.getItem('z_did');if(!id){id='D_'+Math.random().toString(36).slice(2,12);localStorage.setItem('z_did',id);}return id;}
-async function loadProtectedApp(token,aesKey){
-  const res=await fetch('/app-core',{headers:{'Authorization':'Bearer '+token}});
-  if(!res.ok)throw new Error('Không tải được giao diện bảo mật');
-  const html=await res.text();
-  try{sessionStorage.setItem('z_tok',token);sessionStorage.setItem('z_aes',aesKey);}catch(_){}
-  const injected=html.replace('<script>','<script>window.__Z_TOK='+JSON.stringify(token)+';window.__Z_AES='+JSON.stringify(aesKey)+';');
-  document.open();document.write(injected);document.close();
+function getBearer(req) {
+  const auth = String(req.headers.get('Authorization') || '');
+  return auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
 }
-async function activate(){
-  const key=(keyInput.value||'').trim().toUpperCase();
-  if(!key){msg.textContent='Vui lòng nhập key';return;}
-  msg.style.color='#111';msg.textContent='Đang xác thực key...';
-  try{
-    let res=await fetch('/g/auth',{method:'POST',headers:{'Content-Type':'application/json','X-Client-Host':location.hostname},body:JSON.stringify({key,deviceId:getDeviceId(),domain:location.hostname})});
-    if(res.status===404){res=await fetch('/api/token',{method:'POST',headers:{'Content-Type':'application/json','X-Client-Host':location.hostname},body:JSON.stringify({key,deviceId:getDeviceId(),domain:location.hostname})});}
-    const rawText=await res.text();let data={};try{data=rawText?JSON.parse(rawText):{};}catch(_){data={error:rawText||'Phản hồi không hợp lệ'};}
-    if(!res.ok||!data.success){msg.style.color='#d00';msg.textContent=data.error||'Key không hợp lệ';return;}
-    await loadProtectedApp(data.token,data.aesKey);
-  }catch(e){msg.style.color='#d00';msg.textContent=e.message||'Lỗi kết nối';}
-}
-btn.addEventListener('click',activate);
-keyInput.addEventListener('keydown',e=>{if(e.key==='Enter')activate();});
-try{sessionStorage.removeItem('z_tok');sessionStorage.removeItem('z_aes');}catch(_){}
-</script></body></html>`;
 
-const APP_HTML = `<!doctype html><html lang="vi"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>BACCARAT SEXY - LIVE</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#f7f5f0;font-family:system-ui,-apple-system,sans-serif;padding:12px;color:#111}
-.hdr{background:#fff;border:3px solid #111;box-shadow:5px 5px 0 #111;padding:14px;margin-bottom:14px}
-.hdr h1{margin:0 0 10px;font-size:20px}.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-button,.pill{border:2px solid #111;background:#fff;padding:8px 12px;font-weight:800;font-size:13px;cursor:pointer;box-shadow:3px 3px 0 #111}
-.pill.live{background:#dcfce7}.pill.acc{background:#fef3c7}.btn-logout{background:#ffe4e6}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
-.card{background:#fff;border:3px solid #111;box-shadow:4px 4px 0 #111;padding:12px}
-.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
-.tb{font-weight:900;font-size:16px}
-.pred{display:inline-block;padding:4px 10px;border:2px solid #111;font-weight:900;font-size:13px;color:#fff}
-.pred.B{background:#e11d48}.pred.P{background:#2563eb}
-.meta{font-size:12px;color:#333;font-weight:700;display:flex;justify-content:space-between;margin-top:6px}
-.lot{margin-top:6px;display:inline-block;background:#fde047;border:2px solid #111;padding:2px 6px;font-size:11px;font-weight:800}
-.acc-line{margin-top:6px;font-size:12px;font-weight:800;color:#111}
-</style></head><body>
-<div class="hdr"><h1>BACCARAT SEXY</h1>
-<div class="bar">
-<span class="pill live" id="statusPill">Đang tải...</span>
-<span class="pill acc" id="accPill">Tỷ lệ thật: --% (--/--)</span>
-<button id="btnRefresh">↻ LÀM MỚI</button>
-<button class="btn-logout" id="btnLogout">THOÁT KEY</button>
-</div></div>
-<div class="grid" id="grid"></div>
-<script>
-const tok=window.__Z_TOK||(function(){try{return sessionStorage.getItem('z_tok')||'';}catch(_){return '';}})();
-const aesB64=window.__Z_AES||(function(){try{return sessionStorage.getItem('z_aes')||'';}catch(_){return '';}})();
-const statusPill=document.getElementById('statusPill'),accPill=document.getElementById('accPill'),grid=document.getElementById('grid');
-function b64ToBytes(b64){if(!b64||typeof b64!=='string')return new Uint8Array(0);let s=b64.replace(/-/g,'+').replace(/_/g,'/').replace(/\\s+/g,'');while(s.length%4)s+='=';const bin=atob(s);const out=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)out[i]=bin.charCodeAt(i);return out;}
-async function decPayload(obj){if(!obj||!obj.enc)return obj;if(!aesB64)return {success:false,error:'Thiếu AES key'};const keyBytes=b64ToBytes(aesB64);const iv=b64ToBytes(obj.iv);const tag=b64ToBytes(obj.tag);const cipher=b64ToBytes(obj.cipher);const combined=new Uint8Array(cipher.length+tag.length);combined.set(cipher,0);combined.set(tag,cipher.length);const ck=await crypto.subtle.importKey('raw',keyBytes,{name:'AES-GCM'},false,['decrypt']);const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv},ck,combined);return JSON.parse(new TextDecoder().decode(plain));}
-async function fetchEnc(path){const r=await fetch(path,{headers:{'Authorization':'Bearer '+tok}});if(r.status===401){logout();throw new Error('Hết phiên');}const j=await r.json();return decPayload(j);}
-function logout(){window.__Z_TOK='';window.__Z_AES='';try{sessionStorage.removeItem('z_tok');sessionStorage.removeItem('z_aes');}catch(_){}location.href='/';}
-function fmtAcc(a){return (a==null)?'--%':(Number.isInteger(a)?a+'%':a.toFixed(1).replace('.',',')+'%');}
-async function tick(force){
-  try{
-    const q=force?'?force=1&_t='+Date.now():'?_t='+Date.now();
-    const [feed,sum]=await Promise.all([fetchEnc('/api/dudoan'+q),fetchEnc('/api/summary'+q)]);
-    const list=(feed&&feed.data)||[];
-    statusPill.textContent=list.length+' bàn hoạt động';
-    const acc=sum&&typeof sum.avgAcc==='number'?sum.avgAcc:null;
-    const ok=sum&&sum.totalCorrect||0,ev=sum&&sum.totalEval||0;
-    accPill.textContent='Tỷ lệ thật: '+fmtAcc(acc)+' ('+ok+'/'+ev+')';
-    grid.innerHTML=list.map(t=>{
-      const isB=t.du_doan==='BANKER';
-      const accTxt=(t.evaluated>0)?fmtAcc(t.accuracy):'--%';
-      return '<div class="card">'
-        +'<div class="top"><span class="tb">Bàn '+t.table+'</span>'
-        +'<span class="pred '+(isB?'B':'P')+'">'+t.du_doan+'</span></div>'
-        +'<div class="meta"><span>Tin cậy: '+t.confidence+'%</span><span>Ván: '+(t.round||'-')+'</span></div>'
-        +'<div class="acc-line">Độ chính xác thật: '+accTxt+' ('+(t.correct||0)+'/'+(t.evaluated||0)+')</div>'
-        +(t.lot_hoa?'<span class="lot">Cầu mạnh / Lót Hoà</span>':'')
-        +'</div>';
-    }).join('');
-  }catch(e){statusPill.textContent=(e&&e.message)?e.message:'Lỗi tải dữ liệu';}
+async function signHmacHex(secret, payload) {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const sig = await crypto.subtle.sign('HMAC', key, enc.encode(payload));
+  return Array.from(new Uint8Array(sig), (b) => b.toString(16).padStart(2, '0')).join('');
 }
-document.getElementById('btnRefresh').onclick=()=>tick(true);
-document.getElementById('btnLogout').onclick=logout;
-tick(true);setInterval(()=>tick(false),4500);
-</script></body></html>`;
 
-/* ============================================================
-   ROUTER
-   ============================================================ */
+function timingSafeEqualHex(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+async function createStatelessToken(prefix, dataObj, secret) {
+  const payloadB64 = toBase64(new TextEncoder().encode(JSON.stringify(dataObj))).replace(/=+$/, '');
+  const sig = await signHmacHex(secret, `${prefix}.${payloadB64}`);
+  return `${prefix}.${payloadB64}.${sig}`;
+}
+
+async function verifyStatelessToken(prefix, token, secret) {
+  if (!token || typeof token !== 'string') return null;
+  const parts = token.split('.');
+  if (parts.length !== 3 || parts[0] !== prefix) return null;
+  const [, payloadB64, sig] = parts;
+  const expected = await signHmacHex(secret, `${prefix}.${payloadB64}`);
+  if (!timingSafeEqualHex(sig, expected)) return null;
+  try {
+    let b64 = payloadB64.replace(/-/g, '+').replace(/_/g, '/');
+    while (b64.length % 4) b64 += '=';
+    const jsonStr = new TextDecoder().decode(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)));
+    return JSON.parse(jsonStr);
+  } catch (_) {
+    return null;
+  }
+}
+
+async function verifyAdmin(req, env) {
+  const tok = getBearer(req);
+  if (!tok) return false;
+  const secret = (env && env.MASTER_KEY_SECRET) || 'TRYCLOUDFLARE_DEFAULT_SECRET';
+  const data = await verifyStatelessToken('ADM', tok, secret);
+  return Boolean(data && data.exp && Date.now() <= Number(data.exp));
+}
+
+async function getKeyRecord(env, keyCode, forceKv = false) {
+  const code = String(keyCode || '').trim().toUpperCase();
+  if (!code) return null;
+  const now = Date.now();
+  const cached = memDb.keys.get(code);
+  if (!forceKv && cached && now - cached.fetchedAt < TTL_KEY_CACHE_MS) {
+    return cached.rec;
+  }
+  const kvRec = await kvGetJson(env, 'key:' + code, null);
+  if (kvRec) {
+    memDb.keys.set(code, { rec: kvRec, fetchedAt: now });
+    return kvRec;
+  }
+  return cached ? cached.rec : null;
+}
+
+async function getTokenRecord(env, tok, forceKv = false) {
+  if (!tok) return null;
+  const now = Date.now();
+  const cached = memDb.tokens.get(tok);
+  if (!forceKv && cached && now - cached.fetchedAt < TTL_TOKEN_CACHE_MS) {
+    return cached.rec;
+  }
+  const kvRec = await kvGetJson(env, 'tok:' + tok, null);
+  if (kvRec) {
+    memDb.tokens.set(tok, { rec: kvRec, fetchedAt: now });
+    return kvRec;
+  }
+  return cached ? cached.rec : null;
+}
+
+async function verifyClientToken(req, env) {
+  const tok = getBearer(req);
+  if (!tok) return null;
+  const secret = (env && env.MASTER_KEY_SECRET) || 'TRYCLOUDFLARE_DEFAULT_SECRET';
+  const rec = await verifyStatelessToken('TOK', tok, secret);
+  if (!rec || !rec.key) return null;
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (nowSec > Number(rec.expiresAt || 0)) return null;
+  const cached = memDb.keys.get(String(rec.key).toUpperCase());
+  if (cached && cached.rec && cached.rec.revoked) return null;
+  const urlHost = normalizeHost(new URL(req.url).hostname);
+  const fwdHost = normalizeHost(req.headers.get('X-Forwarded-Host') || req.headers.get('X-Client-Host') || '');
+  const allowed = String(rec.domain || '*').trim().toLowerCase();
+  if (allowed && allowed !== '*') {
+    if (!hostMatches(urlHost, allowed) && !hostMatches(fwdHost, allowed)) return null;
+  }
+  return { token: tok, keyRec: rec };
+}
+
+function serveAsset(request, env, pathOrUrl) {
+  if (!env || !env.ASSETS || typeof env.ASSETS.fetch !== 'function') {
+    return jsonResp({ success: false, error: 'Not Found' }, 404, request);
+  }
+  const target = pathOrUrl instanceof Request ? pathOrUrl : new Request(pathOrUrl, request);
+  return env.ASSETS.fetch(target);
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const pathname = url.pathname;
-    const adminUser = (env && env.ADMIN_USER) || '';
-    const adminPass = (env && env.ADMIN_PASS) || '';
-    const secret = (env && env.MASTER_KEY_SECRET) || '';
-    if (!secret) return jsonResp({ success: false, error: 'MASTER_KEY_SECRET not configured' }, 503, request);
+    const adminUser = (env && env.ADMIN_USER) || 'admin';
+    const adminPass = (env && env.ADMIN_PASS) || 'admin123';
+    const secret = (env && env.MASTER_KEY_SECRET) || 'TRYCLOUDFLARE_DEFAULT_SECRET';
 
     if (request.method === 'OPTIONS') {
-      return new Response(null, { status: 204, headers: { ...corsHeaders(request), 'Access-Control-Max-Age': '86400' } });
+      return new Response(null, {
+        status: 204,
+        headers: {
+          ...corsHeaders(request),
+          'Access-Control-Max-Age': '86400'
+        }
+      });
+    }
+
+    if (pathname === '/taokey' || pathname === '/taokey.html') {
+      return serveAsset(request, env, new URL('/taokey.html', url.origin));
     }
 
     if (pathname === '/' || pathname === '/index.html') {
-      return new Response(LOGIN_HTML, { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
+      return new Response(LOGIN_HTML, {
+        status: 200,
+        headers: {
+          'Content-Type': 'text/html; charset=utf-8',
+          'Cache-Control': 'no-store'
+        }
+      });
     }
 
     if (pathname === '/app-core') {
@@ -665,23 +601,150 @@ export default {
       const aesKey = toBase64(await deriveSessionKeyBytes(auth.token, secret));
       const bootScript = '<script>window.__Z_TOK=' + JSON.stringify(auth.token) + ';window.__Z_AES=' + JSON.stringify(aesKey) + ';</script>';
       const html = APP_HTML.replace('<script>', bootScript);
-      return new Response(html, { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
+      return new Response(html, {
+        status: 200,
+        headers: {
+          'Content-Type': 'text/html; charset=utf-8',
+          'Cache-Control': 'no-store'
+        }
+      });
     }
 
     if (pathname === '/health') {
       const list = await fetchUpstreamFeed(env, false);
-      return jsonResp({ status: 'ok', runtime: 'cloudflare-worker', version: 'v16-kv-optimized', kv: !!getKv(env), tables: list.length }, 200, request);
+      return jsonResp({
+        status: 'ok',
+        runtime: 'trycloudflare-worker',
+        version: 'v16-no-kv-quota-real-acc',
+        historyLimit: 'unlimited',
+        kv: !!getKv(env),
+        tables: list.length
+      }, 200, request);
     }
 
     if (request.method === 'POST' && pathname === '/api/admin/login') {
       if (!allowRate(request, 'adm_login', 15, 60)) return jsonResp({ success: false, error: 'Quá nhiều lần thử' }, 429, request);
       const body = await request.json().catch(() => ({}));
-      if (!adminUser || !adminPass || String(body.username || '').trim() !== adminUser || String(body.password || '') !== adminPass) {
+      if (String(body.username || '').trim() !== adminUser || String(body.password || '') !== adminPass) {
         return jsonResp({ success: false, error: 'Sai tài khoản hoặc mật khẩu admin' }, 401, request);
       }
       const expMs = Date.now() + 12 * 3600 * 1000;
       const adminToken = await createStatelessToken('ADM', { u: adminUser, exp: expMs }, secret);
+      memDb.adminSessions.set(adminToken, expMs);
       return jsonResp({ success: true, adminToken, domain: normalizeHost(url.hostname) }, 200, request);
+    }
+
+    if (request.method === 'GET' && pathname === '/api/admin/keys') {
+      if (!(await verifyAdmin(request, env))) return jsonResp({ success: false, error: 'Chưa đăng nhập admin' }, 401, request);
+      const force = url.searchParams.get('force') === '1';
+      const names = await kvListAllKeys(env, force);
+      const keys = [];
+      const seen = new Set();
+      for (const name of names) {
+        const code = name.slice(4);
+        const k = await getKeyRecord(env, code, force);
+        if (!k || seen.has(k.key)) continue;
+        seen.add(k.key);
+        keys.push({
+          key: k.key, domain: k.domain, durationDays: k.durationDays,
+          maxDevices: k.maxDevices, devicesCount: (k.devices || []).length,
+          expiresAt: k.expiresAt, revoked: !!k.revoked
+        });
+      }
+      for (const [code, entry] of memDb.keys.entries()) {
+        const k = entry && entry.rec;
+        if (!k || seen.has(k.key)) continue;
+        seen.add(k.key);
+        keys.push({
+          key: k.key, domain: k.domain, durationDays: k.durationDays,
+          maxDevices: k.maxDevices, devicesCount: (k.devices || []).length,
+          expiresAt: k.expiresAt, revoked: !!k.revoked
+        });
+      }
+      return jsonResp({ success: true, kvBound: !!getKv(env), keys }, 200, request);
+    }
+
+    if (request.method === 'POST' && pathname === '/api/admin/keys') {
+      if (!(await verifyAdmin(request, env))) return jsonResp({ success: false, error: 'Chưa đăng nhập admin' }, 401, request);
+      const body = await request.json().catch(() => ({}));
+      const domain = normalizeHost(body.domain || '*');
+      const durationDays = Math.max(1, Math.min(365, Number(body.durationDays || 1)));
+      const maxDevices = Math.max(1, Math.min(50, Number(body.maxDevices || 1)));
+      const keyCode = String(body.key || '').trim().toUpperCase() || ('ZEUSS-' + randomHex(4).toUpperCase());
+      const nowSec = Math.floor(Date.now() / 1000);
+      const rec = {
+        key: keyCode,
+        domain: domain || '*',
+        durationDays,
+        maxDevices,
+        devices: [],
+        expiresAt: nowSec + durationDays * 86400,
+        revoked: false
+      };
+      memDb.keys.set(keyCode, { rec, fetchedAt: Date.now() });
+      memDb.keysListCache.t = 0;
+      memDb.keysListCache.names = null;
+      const kv = getKv(env);
+      let kvPersisted = false;
+      if (kv) {
+        try {
+          await kv.put('key:' + keyCode, JSON.stringify(rec), { expirationTtl: Math.max(60, durationDays * 86400 + 60) });
+          kvPersisted = true;
+        } catch (e) {
+          return jsonResp({ success: false, error: 'Lỗi ghi KV: ' + (e && e.message ? e.message : 'kv.put failed') }, 500, request);
+        }
+      }
+      return jsonResp({ success: true, kvPersisted, key: rec }, 200, request);
+    }
+
+    if (request.method === 'POST' && pathname === '/api/admin/keys/revoke') {
+      if (!(await verifyAdmin(request, env))) return jsonResp({ success: false, error: 'Chưa đăng nhập admin' }, 401, request);
+      const body = await request.json().catch(() => ({}));
+      const keyCode = String(body.key || '').trim().toUpperCase();
+      const rec = await getKeyRecord(env, keyCode, true);
+      if (rec) {
+        rec.revoked = true;
+        memDb.keys.set(keyCode, { rec, fetchedAt: Date.now() });
+        const ttl = Math.max(60, Number(rec.expiresAt || 0) - Math.floor(Date.now() / 1000));
+        await kvPutJson(env, 'key:' + keyCode, rec, ttl);
+      }
+      return jsonResp({ success: true }, 200, request);
+    }
+
+    if (request.method === 'POST' && pathname === '/api/admin/keys/reset-devices') {
+      if (!(await verifyAdmin(request, env))) return jsonResp({ success: false, error: 'Chưa đăng nhập admin' }, 401, request);
+      const body = await request.json().catch(() => ({}));
+      const keyCode = String(body.key || '').trim().toUpperCase();
+      const rec = await getKeyRecord(env, keyCode, true);
+      if (!rec) return jsonResp({ success: false, error: 'Không tìm thấy key' }, 404, request);
+      rec.devices = [];
+      memDb.keys.set(keyCode, { rec, fetchedAt: Date.now() });
+      const ttl = Math.max(60, Number(rec.expiresAt || 0) - Math.floor(Date.now() / 1000));
+      await kvPutJson(env, 'key:' + keyCode, rec, ttl);
+      return jsonResp({ success: true, key: rec }, 200, request);
+    }
+
+    if (request.method === 'POST' && pathname === '/api/admin/keys/extend') {
+      if (!(await verifyAdmin(request, env))) return jsonResp({ success: false, error: 'Chưa đăng nhập admin' }, 401, request);
+      const body = await request.json().catch(() => ({}));
+      const keyCode = String(body.key || '').trim().toUpperCase();
+      const addDays = Math.max(1, Math.min(365, Number(body.days || 1)));
+      const rec = await getKeyRecord(env, keyCode, true);
+      if (!rec) return jsonResp({ success: false, error: 'Không tìm thấy key' }, 404, request);
+      const nowSec = Math.floor(Date.now() / 1000);
+      const base = Math.max(nowSec, Number(rec.expiresAt || nowSec));
+      rec.expiresAt = base + addDays * 86400;
+      rec.durationDays = Number(rec.durationDays || 1) + addDays;
+      memDb.keys.set(keyCode, { rec, fetchedAt: Date.now() });
+      await kvPutJson(env, 'key:' + keyCode, rec, Math.max(60, rec.expiresAt - nowSec));
+      return jsonResp({ success: true, key: rec }, 200, request);
+    }
+
+    if (request.method === 'POST' && pathname === '/api/admin/history/reset') {
+      if (!(await verifyAdmin(request, env))) return jsonResp({ success: false, error: 'Chưa đăng nhập admin' }, 401, request);
+      memDb.realStore.clear();
+      memDb.allDataCache.t = 0;
+      return jsonResp({ success: true, message: 'Đã xóa lịch sử đối soát' }, 200, request);
     }
 
     if (request.method === 'POST' && (pathname === '/api/token' || pathname === '/auth' || pathname === '/g/auth' || pathname === '/g/token')) {
@@ -713,13 +776,6 @@ export default {
         memDb.keys.set(keyCode, { rec: keyRec, fetchedAt: Date.now() });
         await kvPutJson(env, 'key:' + keyCode, keyRec, Math.max(60, Number(keyRec.expiresAt) - nowSec));
       }
-      // Telegram notify
-      const webOrigin = `${url.protocol}//${url.host}`;
-      if (ctx && typeof ctx.waitUntil === 'function') {
-        ctx.waitUntil(notifyTelegramKeyActivation(env, request, keyRec, keyCode, isNewDevice, clientHost, webOrigin));
-      } else {
-        await notifyTelegramKeyActivation(env, request, keyRec, keyCode, isNewDevice, clientHost, webOrigin);
-      }
       const tokRec = { key: keyCode, domain: keyRec.domain || '*', expiresAt: Number(keyRec.expiresAt) };
       const token = await createStatelessToken('TOK', tokRec, secret);
       const aesKey = toBase64(await deriveSessionKeyBytes(token, secret));
@@ -731,11 +787,53 @@ export default {
       }, 200, request);
     }
 
+    if (request.method === 'GET' && (pathname === '/auth' || pathname === '/g/auth' || pathname === '/g/token')) {
+      return jsonResp({ success: false, error: 'Use POST /g/auth with key' }, 405, request);
+    }
+
+    if (pathname === '/feed' || pathname === '/g/feed') {
+      const auth = await verifyClientToken(request, env);
+      if (!auth) return jsonResp({ success: false, error: 'Unauthorized' }, 401, request);
+      const force = url.searchParams.get('force') === '1';
+      const allData = await buildAllData(env, ctx, force);
+      return jsonResp(await encryptAesGcm({
+        success: true, source: 'live',
+        data: allData.map((x) => ({
+          table: x.table, result: x.result, shoeId: x.shoeId, round: x.round, isFallback: false,
+          du_doan: (x.built.next && x.built.next.pick === 'B') ? 'BANKER' : 'PLAYER',
+          confidence: x.built.next ? x.built.next.conf : 0,
+          lot_hoa: !!(x.built.next && x.built.next.lot_hoa),
+          pending_round: x.built.next ? x.built.next.round : null,
+          accuracy: x.built.accuracy,
+          correct: x.built.correct,
+          wrong: x.built.wrong,
+          evaluated: x.built.evaluated,
+          max_win_streak: x.built.max_win_streak
+        }))
+      }, auth.token, secret), 200, request);
+    }
+
+    if (pathname === '/metrics' || pathname === '/g/metrics') {
+      const auth = await verifyClientToken(request, env);
+      if (!auth) return jsonResp({ success: false, error: 'Unauthorized' }, 401, request);
+      const force = url.searchParams.get('force') === '1';
+      const allData = await buildAllData(env, ctx, force);
+      const totalTables = allData.length;
+      const totalEval = allData.reduce((s, x) => s + x.built.evaluated, 0);
+      const totalCorrect = allData.reduce((s, x) => s + x.built.correct, 0);
+      const totalWrong = allData.reduce((s, x) => s + x.built.wrong, 0);
+      const avgAcc = totalEval > 0 ? Math.round((totalCorrect / totalEval) * 10000) / 100 : 0;
+      const strongTables = allData.filter((x) => x.built.next && x.built.next.lot_hoa).map((x) => x.table);
+      return jsonResp(await encryptAesGcm({
+        success: true, totalTables, totalEval, totalCorrect, totalWrong, avgAcc, strongTables
+      }, auth.token, secret), 200, request);
+    }
+
     if (pathname.startsWith('/api/')) {
       const auth = await verifyClientToken(request, env);
       if (!auth) return jsonResp({ success: false, error: 'Unauthorized' }, 401, request);
       const force = url.searchParams.get('force') === '1';
-      const allData = await buildAllData(env, force);
+      const allData = await buildAllData(env, ctx, force);
       const tok = auth.token;
 
       if (pathname === '/api/summary') {
@@ -743,37 +841,40 @@ export default {
         const totalEval = allData.reduce((s, x) => s + x.built.evaluated, 0);
         const totalCorrect = allData.reduce((s, x) => s + x.built.correct, 0);
         const totalWrong = allData.reduce((s, x) => s + x.built.wrong, 0);
-        const avgAcc = totalEval > 0 ? Math.round((totalCorrect / totalEval) * 10000) / 100 : null;
-        const strongTables = allData.filter(x => x.built.next && x.built.next.lot_hoa).map(x => x.table);
-        return jsonResp(await encryptAesGcm({ success: true, totalTables, totalEval, totalCorrect, totalWrong, avgAcc, strongTables }, tok, secret), 200, request);
+        const avgAcc = totalEval > 0 ? Math.round((totalCorrect / totalEval) * 10000) / 100 : 0;
+        const strongTables = allData.filter((x) => x.built.next && x.built.next.lot_hoa).map((x) => x.table);
+        return jsonResp(await encryptAesGcm({
+          success: true, totalTables, totalEval, totalCorrect, totalWrong, avgAcc, strongTables
+        }, tok, secret), 200, request);
       }
 
       if (pathname === '/api/dudoan') {
         return jsonResp(await encryptAesGcm({
           success: true, source: 'live',
-          data: allData.map(x => ({
-            table: x.table, result: x.result, shoeId: x.shoeId, round: x.round,
+          data: allData.map((x) => ({
+            table: x.table, result: x.result, shoeId: x.shoeId, round: x.round, isFallback: false,
             du_doan: (x.built.next && x.built.next.pick === 'B') ? 'BANKER' : 'PLAYER',
             confidence: x.built.next ? x.built.next.conf : 0,
             lot_hoa: !!(x.built.next && x.built.next.lot_hoa),
             pending_round: x.built.next ? x.built.next.round : null,
-            status: 'PENDING', status_label: '⏳',
-            accuracy: x.built.accuracy, evaluated: x.built.evaluated,
-            correct: x.built.correct, wrong: x.built.wrong
+            status: 'PENDING',
+            status_label: '⏳',
+            last_settled: null,
+            accuracy: x.built.accuracy,
+            correct: x.built.correct,
+            wrong: x.built.wrong,
+            evaluated: x.built.evaluated,
+            max_win_streak: x.built.max_win_streak
           }))
         }, tok, secret), 200, request);
       }
 
       if (pathname === '/api/thongke') {
         return jsonResp(await encryptAesGcm({
-          data: allData.map(x => ({
+          data: allData.map((x) => ({
             table: x.table, hands: x.built.hands,
-            next_prediction: {
-              du_doan: (x.built.next && x.built.next.pick === 'B') ? 'BANKER' : 'PLAYER',
-              code: x.built.next.pick, conf: x.built.next.conf, lot_hoa: !!x.built.next.lot_hoa
-            },
-            accuracy: x.built.accuracy, correct: x.built.correct,
-            wrong: x.built.wrong, evaluated: x.built.evaluated
+            next_prediction: { du_doan: (x.built.next && x.built.next.pick === 'B') ? 'BANKER' : 'PLAYER', code: x.built.next.pick, conf: x.built.next.conf, lot_hoa: !!x.built.next.lot_hoa },
+            accuracy: x.built.accuracy, correct: x.built.correct, wrong: x.built.wrong, evaluated: x.built.evaluated
           }))
         }, tok, secret), 200, request);
       }
@@ -783,32 +884,24 @@ export default {
         if (!tb) {
           return jsonResp(await encryptAesGcm({
             success: true,
-            data: allData.map(x => ({
+            data: allData.map((x) => ({
               table: x.table, hands: x.built.hands,
-              next_prediction: {
-                du_doan: (x.built.next && x.built.next.pick === 'B') ? 'BANKER' : 'PLAYER',
-                code: x.built.next.pick, conf: x.built.next.conf, lot_hoa: !!x.built.next.lot_hoa
-              },
-              accuracy: x.built.accuracy, correct: x.built.correct,
-              wrong: x.built.wrong, evaluated_hands: x.built.evaluated
+              next_prediction: { du_doan: (x.built.next && x.built.next.pick === 'B') ? 'BANKER' : 'PLAYER', code: x.built.next.pick, conf: x.built.next.conf, lot_hoa: !!x.built.next.lot_hoa },
+              accuracy: x.built.accuracy, correct: x.built.correct, wrong: x.built.wrong, evaluated_hands: x.built.evaluated
             }))
           }, tok, secret), 200, request);
         }
-        const found = allData.find(x => x.table.toUpperCase() === String(tb).toUpperCase());
+        const found = allData.find((x) => x.table.toUpperCase() === String(tb).toUpperCase());
         if (!found) return jsonResp(await encryptAesGcm({ success: false, error: 'Không có bàn ' + tb }, tok, secret), 200, request);
         return jsonResp(await encryptAesGcm({
           success: true, table: found.table, hands: found.built.hands,
-          next_prediction: {
-            du_doan: found.built.next.pick === 'B' ? 'BANKER' : 'PLAYER',
-            code: found.built.next.pick, conf: found.built.next.conf, lot_hoa: !!found.built.next.lot_hoa
-          },
+          next_prediction: { du_doan: found.built.next.pick === 'B' ? 'BANKER' : 'PLAYER', code: found.built.next.pick, conf: found.built.next.conf, lot_hoa: !!found.built.next.lot_hoa },
           accuracy: found.built.accuracy, correct: found.built.correct, wrong: found.built.wrong,
-          evaluated_hands: found.built.evaluated,
-          max_win_streak: found.built.max_win_streak, ties: found.built.ties
+          evaluated_hands: found.built.evaluated, max_win_streak: found.built.max_win_streak, ties: found.built.ties
         }, tok, secret), 200, request);
       }
     }
 
-    return new Response('Not Found', { status: 404 });
+    return serveAsset(request, env, request);
   }
 };
