@@ -38,6 +38,55 @@ button,input,select{font:inherit;color:inherit}
 .sys-badge{background:var(--green-bg);border:var(--border-sm);padding:6px 11px;font-size:12px;font-weight:800;display:inline-flex;align-items:center;gap:6px}
 .sys-dot{width:8px;height:8px;background:var(--green);border:1.5px solid #0d0d0d}
 
+/* ═══ BÀN KHUYẾN NGHỊ 🌟 ═══ */
+.rec-banner{
+  margin-bottom:16px;
+  background:#fffbeb;
+  border:3px solid #f59e0b;
+  box-shadow:6px 6px 0 #f59e0b;
+  padding:14px 16px;
+}
+.rec-head{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+  margin-bottom:10px;padding-bottom:8px;border-bottom:2px dashed #f59e0b;
+}
+.rec-title{
+  font-size:15px;font-weight:900;text-transform:uppercase;color:#92400e;
+  display:flex;align-items:center;gap:8px;
+}
+.rec-tag{
+  background:#f59e0b;color:#fff;border:2px solid #0d0d0d;
+  padding:2px 8px;font-size:10px;font-weight:900;border-radius:4px;
+  box-shadow:2px 2px 0 #0d0d0d;
+}
+.rec-body{
+  display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;
+}
+.rec-main{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.rec-table-name{font-size:19px;font-weight:900;text-transform:uppercase}
+.rec-stats{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.rec-stat{
+  background:#fff;border:2px solid #0d0d0d;padding:4px 10px;font-size:11.5px;font-weight:900;
+  box-shadow:2px 2px 0 #0d0d0d;
+}
+.rec-btns{display:flex;gap:8px;flex-wrap:wrap}
+.btn-rec-enter{
+  background:var(--blue);color:#fff;border:2px solid #0d0d0d;
+  box-shadow:var(--shadow-sm);padding:9px 14px;font-size:12.5px;font-weight:900;
+  cursor:pointer;text-transform:uppercase;
+}
+.btn-rec-pip{
+  background:var(--yellow);border:2px solid #0d0d0d;
+  box-shadow:var(--shadow-sm);padding:9px 14px;font-size:12.5px;font-weight:900;
+  cursor:pointer;text-transform:uppercase;
+}
+.card-rec-badge{
+  display:inline-block;
+  background:#f59e0b;color:#fff;border:2px solid #0d0d0d;
+  padding:1px 6px;font-size:9px;font-weight:900;margin-left:6px;
+  text-transform:uppercase;border-radius:3px;vertical-align:middle;
+}
+
 .bubble{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:2px solid #0d0d0d;box-shadow:2px 2px 0 #0d0d0d;border-radius:999px;padding:4px 12px;font-size:12px;font-weight:900;text-transform:uppercase;line-height:1.1}
 .bubble.B{background:var(--red);color:#fff}
 .bubble.P{background:var(--blue);color:#fff}
@@ -105,31 +154,9 @@ button,input,select{font:inherit;color:inherit}
 .hist-table{width:100%;border-collapse:collapse;border:var(--border-sm);font-size:12.5px}
 .hist-table th,.hist-table td{padding:7px 8px;border-bottom:1.5px solid #e2e8f0;font-weight:700}
 .hist-table th{background:#0d0d0d;color:#fff;text-align:left}
-
-/* ═══ Z BADGE — chữ Z nhỏ góc dưới phải ═══ */
-#z-badge{
-  position:fixed;
-  bottom:6px; right:8px;
-  font-size:11px; font-weight:900;
-  font-family:'Segoe UI',system-ui,sans-serif;
-  color:#0d0d0d;
-  background:#ffde59;
-  border:2px solid #0d0d0d;
-  border-radius:50%;
-  width:22px; height:22px;
-  display:grid; place-items:center;
-  box-shadow:2px 2px 0 #0d0d0d;
-  z-index:99999;
-  user-select:none;
-  pointer-events:none;
-  line-height:1;
-}
 </style>
 </head>
 <body>
-
-<!-- ═══ Z BADGE ═══ -->
-<div id="z-badge" title="Zeuss">Z</div>
 
 <div class="key-gate" id="keyGate">
   <div class="gate-card">
@@ -160,6 +187,24 @@ button,input,select{font:inherit;color:inherit}
       <button class="btn-tool" style="background:#fff" onclick="loadAllTables(true)">↻ Làm mới</button>
     </div>
   </header>
+
+  <!-- ═══ BÀN KHUYẾN NGHỊ 🌟 ═══ -->
+  <section class="rec-banner" id="recBanner" style="display:none">
+    <div class="rec-head">
+      <div class="rec-title">🌟 Bàn Khuyến Nghị <span class="rec-tag" id="recScoreTag">--</span></div>
+      <div style="font-size:11px;font-weight:800;color:#92400e" id="recReason">Đang phân tích...</div>
+    </div>
+    <div class="rec-body">
+      <div class="rec-main">
+        <div class="rec-table-name" id="recTableName">--</div>
+        <div class="rec-stats" id="recStats"></div>
+      </div>
+      <div class="rec-btns">
+        <button class="btn-rec-enter" onclick="recOpenDetail()">Vào bàn khuyến nghị</button>
+        <button class="btn-rec-pip" onclick="recOpenPiP()">📺 PiP bàn này</button>
+      </div>
+    </div>
+  </section>
 
   <div class="filter-bar">
     <div class="filter-pills">
@@ -224,6 +269,7 @@ let allTables = [];
 let activeFilter = 'ALL';
 let pipTable = '';
 let detailTable = '';
+let recTable = '';
 let pollTimer = null;
 let wakeLock = null;
 let isPolling = false;
@@ -285,6 +331,53 @@ async function toggleBgm() {
 });
 
 function isHedgeShown(np) { return !!(np && np.lot_hoa && Number(np.conf || 0) >= 70); }
+
+/* ═══ BÀN KHUYẾN NGHỊ — tính điểm 🌟 ═══ */
+function computeRecScore(t) {
+  const np = t.next_prediction || { conf: 50, lot_hoa: false, du_doan: 'PLAYER', code: 'P' };
+  const conf = Number(np.conf) || 0;
+  const ev = Number(t.evaluated) || 0;
+  const acc = Number(t.accuracy) || 0;
+  const corr = Number(t.correct) || 0;
+  let score = conf;
+  let reason = [];
+  if (isHedgeShown(np)) { score += 25; reason.push('Cầu mạnh / Lót Hoà'); }
+  if (ev >= 5 && acc >= 60) { score += 18; reason.push('Tỷ lệ đúng ' + acc + '% (' + corr + '/' + ev + ')'); }
+  else if (ev >= 3 && acc >= 55) { score += 10; reason.push('Tỷ lệ đúng ' + acc + '% (' + corr + '/' + ev + ')'); }
+  else if (ev >= 2 && acc === 100) { score += 15; reason.push('Chuỗi thắng ' + corr + '/' + ev); }
+  if (conf >= 80) { score += 12; reason.push('Tin cậy rất cao ' + conf + '%'); }
+  else if (conf >= 70) { score += 6; reason.push('Tin cậy cao ' + conf + '%'); }
+  if (ev === 0) score -= 10;
+  if (ev >= 5 && acc < 45) { score -= 20; reason.push('Tỷ lệ thấp ' + acc + '%'); }
+  return { score, reason: reason.slice(0, 2).join(' • ') || 'Điểm tổng hợp' };
+}
+
+function renderRecBanner() {
+  const banner = $('recBanner');
+  if (!allTables.length) { banner.style.display = 'none'; recTable = ''; return; }
+  let best = null, bestInfo = null;
+  for (const t of allTables) {
+    if (!t.seq.length) continue;
+    const info = computeRecScore(t);
+    if (!bestInfo || info.score > bestInfo.score) { best = t; bestInfo = info; }
+  }
+  if (!best) { banner.style.display = 'none'; recTable = ''; return; }
+  recTable = best.table;
+  banner.style.display = 'block';
+  const np = best.next_prediction || { du_doan: 'PLAYER', code: 'P', conf: 50, lot_hoa: false };
+  $('recTableName').textContent = '🌟 BÀN ' + best.table.toUpperCase();
+  $('recScoreTag').textContent = 'ĐIỂM ' + Math.round(bestInfo.score);
+  $('recReason').textContent = bestInfo.reason;
+  $('recStats').innerHTML =
+    '<span class="bubble ' + np.code + '">Dự đoán: ' + np.du_doan + ' ' + np.conf + '%</span>'
+    + (isHedgeShown(np) ? '<span class="bubble hedge">🟢 LÓT HOÀ</span>' : '')
+    + '<span class="rec-stat">Tỷ lệ: ' + (best.evaluated ? best.accuracy + '%' : '--%') + '</span>'
+    + '<span class="rec-stat">Đối soát: ' + best.evaluated + ' (' + best.correct + '✓/' + best.wrong + '✕)</span>';
+}
+
+function recOpenDetail() { if (recTable) openDetail(recTable); }
+function recOpenPiP() { if (recTable) openPiP(recTable); }
+
 function loadSavedHistory() { try { return JSON.parse(localStorage.getItem(HIST_STORAGE_KEY) || '{}'); } catch (_) { return {}; } }
 function historyKey(h) { return `${String(h.shoeId || 'S0')}:${Number(h.van || 0)}`; }
 
@@ -429,10 +522,11 @@ function renderGrid() {
     const winPct = Math.round(t.correct / tot * 100);
     const losePct = Math.round(t.wrong / tot * 100);
     const np = t.next_prediction || { du_doan: 'PLAYER', code: 'P', conf: 50, lot_hoa: false };
+    const isRec = t.table === recTable;
     return `
       <article class="t-card">
         <div class="t-card-head">
-          <div class="t-name">Sexy · Bàn ${t.table.toUpperCase()}</div>
+          <div class="t-name">Sexy · Bàn ${t.table.toUpperCase()}${isRec ? '<span class="card-rec-badge">🌟 Khuyến nghị</span>' : ''}</div>
           <div class="live-tag">${t.isFallback ? 'Tạm' : 'Đang cập nhật'}</div>
         </div>
         <div class="road-area">
@@ -502,6 +596,7 @@ async function loadAllTables(force = false) {
     }
 
     $('sysText').textContent = 'Đang hoạt động';
+    renderRecBanner();
     renderGrid();
     syncPiP();
     if (detailTable && $('detailModal').classList.contains('open')) renderDetailModal(detailTable);
