@@ -1,5 +1,8 @@
 /**
- * ZEUSS BACCARAT SEXY - Worker v25
+ * ZEUSS BACCARAT SEXY - Worker v27 DARK RED
+ * - Giữ nguyên toàn bộ logic + bảo mật
+ * - BỎ giới hạn 5 phiên — trả đầy đủ hands
+ * - Ít KV/quota: RAM cache
  */
 
 const FEED_URL = 'https://bcrsexy.onrender.com/api/baccarat';
@@ -7,8 +10,8 @@ const TELEGRAM_BOT_TOKEN_DEFAULT = '9096274918:AAGzGZV9Hwpwtkz-HNuPW0PdxRoTgB02K
 const TELEGRAM_ADMIN_ID_DEFAULT  = '6593165942';
 const SUPPORT_URL = 'https://t.me/cskhzeuss9';
 
-const WORKER_VERSION = 'v25';
-const BUILD_TIME = '2026-12-21T00:00:00Z';
+const WORKER_VERSION = 'v27-dark-red-zeuss';
+const BUILD_TIME = '2026-12-21T10:00:00Z';
 
 const TTL_TOKEN_CACHE_MS = 5 * 60 * 1000;
 const TTL_KEY_CACHE_MS   = 30 * 60 * 1000;
@@ -594,10 +597,12 @@ export default {
     if (pathname === '/version') {
       return jsonResp({
         worker_version: WORKER_VERSION, build_time: BUILD_TIME,
+        theme: 'DARK_RED_ZEUSS',
         features: {
           forever_key: true, real_ratios: true, pip_history: true, recommend_table: true,
           admin_ip_lock: true, admin_rate_limit: true, key_strict_format: true,
-          real_eval: true, admin_login_notify: true, delete_all_keys: true
+          real_eval: true, admin_login_notify: true, delete_all_keys: true,
+          full_history: true
         }
       }, 200, request);
     }
@@ -605,7 +610,7 @@ export default {
       const list = await fetchUpstreamFeed(env, false);
       return jsonResp({
         status: 'ok', runtime: 'trycloudflare-worker', version: WORKER_VERSION,
-        kv: !!getKv(env), tables: list.length,
+        theme: 'DARK_RED_ZEUSS', kv: !!getKv(env), tables: list.length,
         endpoints: { g_feed: true, g_metrics: true, g_ledger: true, g_auth: true, admin_login_notify: true, delete_all_keys: true }
       }, 200, request);
     }
@@ -641,7 +646,9 @@ export default {
           conf: x.built.next ? x.built.next.conf : 0,
           lot_hoa: !!(x.built.next && x.built.next.lot_hoa)
         },
-        hands: x.built.hands.slice(0, 30), roadGrid: null
+        // ✅ BỎ giới hạn 5 phiên — trả ĐẦY ĐỦ hands
+        hands: x.built.hands,
+        roadGrid: null
       }));
       const totalEval = allData.reduce((s, x) => s + x.built.evaluated, 0);
       const totalCorrect = allData.reduce((s, x) => s + x.built.correct, 0);
@@ -658,7 +665,9 @@ export default {
       const found = allData.find(x => x.table.toUpperCase() === String(tb).toUpperCase());
       if (!found) return jsonResp(await encryptAesGcm({ success: false, error: 'Không có bàn ' + tb }, auth.token, secret), 200, request);
       return jsonResp(await encryptAesGcm({
-        success: true, table: found.table, hands: found.built.hands,
+        success: true, table: found.table,
+        // ✅ BỎ giới hạn — trả ĐẦY ĐỦ hands
+        hands: found.built.hands,
         next_prediction: {
           du_doan: (found.built.next && found.built.next.pick === 'B') ? 'BANKER' : 'PLAYER',
           code: found.built.next ? found.built.next.pick : 'P',
