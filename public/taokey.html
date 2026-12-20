@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0a0000">
-<title>⚡ Crack Ra Đường Xe Tông Chết</title>
+<title>Crack Ra Đường Xe Tông Chết</title>
 <style>
   :root{
     --bg-0:#050000;--bg-1:#0a0000;--bg-2:#110505;--bg-3:#1a0808;
@@ -376,7 +376,17 @@ function renderKeyRows(keys){
   $('keyRows').innerHTML = filtered.map(k => {
     const st = getKeyStatus(k);
     const rowCls = k.banned ? 'banned' : (k.revoked ? 'revoked' : '');
-    return '<tr class="'+rowCls+'"><td><b>'+k.key+'</b></td><td>'+k.domain+'</td><td>'+fmtDuration(k)+'</td><td>'+(k.devicesCount||0)+'/'+(k.maxDevices||1)+'</td><td><span class="badge '+st.cls+'">'+st.text+'</span></td><td><div class="act-btns"><button type="button" class="btn-sm btn-copy" onclick="copyKey(\''+k.key+'\')" title="Copy">📋</button>'+(k.revoked||k.banned?'':'<button type="button" class="btn-sm btn-extend" onclick="extendKey(\''+k.key+'\')">+1d</button><button type="button" class="btn-sm btn-reset" onclick="resetDevices(\''+k.key+'\')">Reset</button>')+(k.banned?'<button type="button" class="btn-sm btn-unban" onclick="unbanKey(\''+k.key+'\')">🔓 Unban</button>':(k.revoked?'<button type="button" class="btn-sm btn-unban" onclick="unrevokeKey(\''+k.key+'\')">🔓 Mở khóa</button>':'<button type="button" class="btn-sm btn-revoke" onclick="revokeKey(\''+k.key+'\')">🔒 Khóa</button>'))+(k.banned?'':'<button type="button" class="btn-sm btn-ban" onclick="banKey(\''+k.key+'\')" title="Ban vĩnh viễn">⛔ BAN</button>')+'</div></td></tr>';
+    const resetBtn = '<button type="button" class="btn-sm btn-reset" onclick="resetDevices(\''+k.key+'\')" title="Reset thiết bị">🔄 Reset TB</button>';
+    const banBtn = k.banned
+      ? '<button type="button" class="btn-sm btn-unban" onclick="unbanKey(\''+k.key+'\')" title="Bỏ ban">🔓 Unban</button>'
+      : '<button type="button" class="btn-sm btn-ban" onclick="banKey(\''+k.key+'\')" title="Ban vĩnh viễn">⛔ Ban</button>';
+    const lockBtn = k.banned
+      ? ''
+      : (k.revoked
+          ? '<button type="button" class="btn-sm btn-unban" onclick="unrevokeKey(\''+k.key+'\')">🔓 Mở khóa</button>'
+          : '<button type="button" class="btn-sm btn-revoke" onclick="revokeKey(\''+k.key+'\')">🔒 Khóa</button>');
+    const extBtn = (k.revoked||k.banned) ? '' : '<button type="button" class="btn-sm btn-extend" onclick="extendKey(\''+k.key+'\')">+1d</button>';
+    return '<tr class="'+rowCls+'"><td><b>'+k.key+'</b></td><td>'+k.domain+'</td><td>'+fmtDuration(k)+'</td><td>'+(k.devicesCount||0)+'/'+(k.maxDevices||1)+'</td><td><span class="badge '+st.cls+'">'+st.text+'</span></td><td><div class="act-btns"><button type="button" class="btn-sm btn-copy" onclick="copyKey(\''+k.key+'\')" title="Copy">📋</button>'+extBtn+resetBtn+lockBtn+banBtn+'</div></td></tr>';
   }).join('');
 }
 function filterKeys(keys){
