@@ -1,8 +1,8 @@
 /**
- * ZEUSS BACCARAT SEXY - Worker v27 DARK RED
- * - Giữ nguyên toàn bộ logic + bảo mật
+ * ZEUSS BACCARAT SEXY - DARK RED
+ * - Giữ nguyên toàn bộ logic + bảo mật AES-256-GCM & HMAC
  * - BỎ giới hạn 5 phiên — trả đầy đủ hands
- * - Ít KV/quota: RAM cache
+ * - Ít KV/quota: RAM cache + thuật toán Ensemble v2 (recency + adaptive bias)
  */
 
 const FEED_URL = 'https://bcrsexy.onrender.com/api/baccarat';
@@ -10,7 +10,7 @@ const TELEGRAM_BOT_TOKEN_DEFAULT = '9096274918:AAGzGZV9Hwpwtkz-HNuPW0PdxRoTgB02K
 const TELEGRAM_ADMIN_ID_DEFAULT  = '6593165942';
 const SUPPORT_URL = 'https://t.me/cskhzeuss9';
 
-const WORKER_VERSION = 'v27-dark-red-zeuss';
+const WORKER_VERSION = 'v28-dark-red-zeuss-algo2';
 const BUILD_TIME = '2026-12-21T10:00:00Z';
 
 const TTL_TOKEN_CACHE_MS = 5 * 60 * 1000;
@@ -24,6 +24,11 @@ function allowRate(req, scope, limit = 30, windowSec = 60) {
   const ip = req.headers.get('CF-Connecting-IP') || req.headers.get('X-Forwarded-For') || '0.0.0.0';
   const k = scope + ':' + ip;
   const now = Date.now();
+  if (rateBuckets.size > 4096) {
+    for (const [key, val] of rateBuckets.entries()) {
+      if (!val || now > val.resetAt) rateBuckets.delete(key);
+    }
+  }
   const cur = rateBuckets.get(k);
   if (!cur || now > cur.resetAt) {
     rateBuckets.set(k, { count: 1, resetAt: now + windowSec * 1000 });
@@ -106,8 +111,11 @@ async function sha256Hex(text) {
   return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
 }
 function toBase64(bytes) {
+  const chunkSize = 0x8000;
   let s = '';
-  for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    s += String.fromCharCode.apply(null, bytes.subarray(i, i + chunkSize));
+  }
   return btoa(s);
 }
 async function deriveSessionKeyBytes(token, secret) {
@@ -165,7 +173,8 @@ async function fetchUpstreamFeed(env, force = false) {
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 5000);
-    const res = await fetch(feedUrl + '?_t=' + now, {
+    const sep = feedUrl.includes('?') ? '&' : '?';
+    const res = await fetch(feedUrl + sep + '_t=' + now, {
       headers: { 'Cache-Control': 'no-store', 'Accept': 'application/json' },
       signal: controller.signal
     });
@@ -187,20 +196,21 @@ function ensureTableSeq(tableName, rawSides) {
   return { seq: Array.isArray(rawSides) ? rawSides : [], isFallback: false };
 }
 
+/* ================= THUẬT TOÁN DỰ ĐOÁN ENSEMBLE v2 ================= */
 function isStrongPattern(sides, conf) {
   const s = sides.filter(c => c !== 'T');
   if (s.length < 7) return false;
   const last = s[s.length - 1];
   let run = 1;
   for (let i = s.length - 2; i >= 0 && s[i] === last; i--) run++;
-  if (run >= 7 && conf >= 70) return true;
-  if (s.length >= 8 && conf >= 70) {
+  if (run >= 6 && conf >= 68) return true;
+  if (s.length >= 8 && conf >= 68) {
     const t8 = s.slice(-8);
     let alt = true;
     for (let j = 1; j < t8.length; j++) if (t8[j] === t8[j - 1]) { alt = false; break; }
     if (alt) return true;
   }
-  if (s.length >= 8 && conf >= 72) {
+  if (s.length >= 8 && conf >= 70) {
     const t8b = s.slice(-8);
     const isPairRun = t8b[0] === t8b[1] && t8b[2] === t8b[3] && t8b[4] === t8b[5] && t8b[6] === t8b[7]
       && t8b[1] !== t8b[2] && t8b[3] !== t8b[4] && t8b[5] !== t8b[6];
@@ -208,38 +218,65 @@ function isStrongPattern(sides, conf) {
   }
   return false;
 }
-function sigMarkov(s, order) {
+function sigMarkovRecency(s, order) {
   if (s.length <= order + 1) return null;
   const last = s.slice(-order).join('');
-  let cB = 0, cP = 0;
+  let wB = 0, wP = 0, hits = 0;
   for (let i = order; i < s.length; i++) {
     if (s.slice(i - order, i).join('') === last) {
-      if (s[i] === 'B') cB++; else if (s[i] === 'P') cP++;
+      const age = s.length - 1 - i;
+      const decay = Math.exp(-age / 28);
+      if (s[i] === 'B') wB += decay;
+      else if (s[i] === 'P') wP += decay;
+      hits++;
     }
   }
-  const tot = cB + cP;
-  if (tot < 3) return null;
-  return { pick: cB >= cP ? 'B' : 'P', w: Math.min(2, (Math.abs(cB - cP) / tot) * 1.8 + tot * 0.06) };
+  const tot = wB + wP;
+  if (hits < 2 || tot < 0.8) return null;
+  const pick = wB >= wP ? 'B' : 'P';
+  const dominance = Math.abs(wB - wP) / tot;
+  return { kind: 'markov', pick, w: Math.min(2.3, dominance * 1.9 + Math.min(0.6, hits * 0.08)) };
 }
-function sigBet(s) {
+function sigStreakChop(s) {
   if (!s.length) return null;
   const last = s[s.length - 1];
-  let n = 1;
-  for (let i = s.length - 2; i >= 0 && s[i] === last; i--) n++;
-  return { pick: n >= 3 ? (last === 'B' ? 'P' : 'B') : last, w: n >= 4 ? 1.5 : (n >= 3 ? 1.1 : 0.6) };
+  let run = 1;
+  for (let i = s.length - 2; i >= 0 && s[i] === last; i--) run++;
+
+  let chopLen = 1;
+  for (let i = s.length - 1; i >= 1; i--) {
+    if (s[i] !== s[i - 1]) chopLen++;
+    else break;
+  }
+  if (chopLen >= 5) {
+    return { kind: 'chop', pick: last === 'B' ? 'P' : 'B', w: Math.min(1.8, 0.9 + chopLen * 0.14) };
+  }
+  if (run >= 5) {
+    // Cầu bệt dài có xu hướng giữ nhịp ở mức vừa, tránh đảo quá sớm
+    return { kind: 'streak', pick: last, w: Math.min(1.7, 0.8 + (run - 4) * 0.18) };
+  }
+  if (run === 3 || run === 4) {
+    return { kind: 'streak', pick: last === 'B' ? 'P' : 'B', w: 0.85 };
+  }
+  return null;
 }
-function sigPattern(s, m) {
+function sigPatternRecency(s, m) {
   if (s.length < m + 3) return null;
   const suf = s.slice(-m).join('');
-  let cB = 0, cP = 0, hits = 0;
+  let wB = 0, wP = 0, hits = 0;
   for (let i = 0; i + m < s.length; i++) {
     if (s.slice(i, i + m).join('') === suf) {
-      if (s[i + m] === 'B') cB++; else if (s[i + m] === 'P') cP++;
+      const age = s.length - 1 - (i + m);
+      const decay = Math.exp(-age / 32);
+      if (s[i + m] === 'B') wB += decay;
+      else if (s[i + m] === 'P') wP += decay;
       hits++;
     }
   }
   if (hits < 2) return null;
-  return { pick: cB >= cP ? 'B' : 'P', w: Math.min(1.6, (Math.abs(cB - cP) / hits) * 1.6 + 0.2) };
+  const tot = wB + wP;
+  if (tot <= 0) return null;
+  return { kind: 'pattern', pick: wB >= wP ? 'B' : 'P', w: Math.min(1.8, (Math.abs(wB - wP) / tot) * 1.5 + 0.25) };
 }
 function sigDrift(s, win) {
   const seg = s.slice(-win);
@@ -248,22 +285,56 @@ function sigDrift(s, win) {
   for (let i = 0; i < seg.length; i++) if (seg[i] === 'B') b++;
   const p = seg.length - b;
   if (b === p) return null;
-  return { pick: b > p ? 'P' : 'B', w: Math.min(1.5, Math.abs(b - p) / seg.length * 2) };
+  // Hồi quy nhẹ về cân bằng ở cửa sổ dài, lệch nhẹ theo xu hướng ở cửa sổ ngắn
+  const ratio = Math.abs(b - p) / seg.length;
+  const pick = win <= 20 ? (b > p ? 'B' : 'P') : (b > p ? 'P' : 'B');
+  return { kind: 'drift', pick, w: Math.min(1.4, ratio * 2.1) };
 }
-function predictNextSignal(sides) {
+function computeVolatility(s) {
+  if (s.length < 6) return 0.5;
+  const seg = s.slice(-24);
+  let switches = 0;
+  for (let i = 1; i < seg.length; i++) if (seg[i] !== seg[i - 1]) switches++;
+  return switches / (seg.length - 1);
+}
+function computeRecentHitBias(history) {
+  if (!Array.isArray(history) || history.length < 4) return 0;
+  const recent = history.slice(0, 12).filter(h => h && (h.dung === true || h.dung === false));
+  if (recent.length < 3) return 0;
+  const wins = recent.filter(h => h.dung === true).length;
+  const rate = wins / recent.length;
+  // Trả về [-0.15, +0.15] để điều chỉnh độ tự tin theo hiệu quả gần đây
+  return Math.max(-0.15, Math.min(0.15, (rate - 0.5) * 0.3));
+}
+function predictNextSignal(sides, history = null) {
   const s = sides.filter(c => c !== 'T');
   const cands = [];
   const push = x => { if (x && x.w > 0) cands.push(x); };
-  push(sigBet(s));
-  [2, 3, 4, 5, 6].forEach(m => push(sigPattern(s, m)));
-  [1, 2, 3].forEach(o => push(sigMarkov(s, o)));
-  [20, 40, 80].forEach(w => push(sigDrift(s, w)));
-  if (!cands.length) return { pick: s.length && s[s.length - 1] === 'B' ? 'P' : 'B', conf: 52, lot_hoa: false };
+
+  push(sigStreakChop(s));
+  [2, 3, 4, 5, 6].forEach(m => push(sigPatternRecency(s, m)));
+  [1, 2, 3, 4].forEach(o => push(sigMarkovRecency(s, o)));
+  [16, 32, 64].forEach(w => push(sigDrift(s, w)));
+
+  if (!cands.length) {
+    const pick = s.length && s[s.length - 1] === 'B' ? 'P' : 'B';
+    return { pick, conf: 52, lot_hoa: false };
+  }
+
   let vB = 0, vP = 0;
-  cands.forEach(c => { if (c.pick === 'B') vB += c.w; else vP += c.w; });
+  for (const c of cands) {
+    if (c.pick === 'B') vB += c.w;
+    else vP += c.w;
+  }
   const tot = vB + vP;
   const pick = vB >= vP ? 'B' : 'P';
-  const conf = tot > 0 ? Math.round(50 + Math.min(24, (Math.abs(vB - vP) / tot) * 45)) : 52;
+  const margin = tot > 0 ? Math.abs(vB - vP) / tot : 0;
+  const vol = computeVolatility(s);
+  const hitBias = computeRecentHitBias(history);
+
+  // Giảm nhẹ conf khi chuỗi nhiễu cao, tăng khi đồng thuận cao
+  const rawConf = 51 + margin * 38 - (vol - 0.5) * 8 + hitBias * 25;
+  const conf = Math.max(50, Math.min(82, Math.round(rawConf)));
   return { pick, conf, lot_hoa: isStrongPattern(sides, conf) };
 }
 
@@ -322,7 +393,7 @@ function buildTableReal(tableKey, shoeId, roundNum, sides, isFallback) {
     rec.lastSettledVan = currentRound;
   } else if (!rec.shoeId && currentShoe) rec.shoeId = currentShoe;
 
-  if (rec.pending && currentHandCount > rec.pending.atHandCount) {
+  if (rec.pending && (!rec.pending.shoeId || !currentShoe || rec.pending.shoeId === currentShoe) && currentHandCount > rec.pending.atHandCount) {
     const actualCode = sides[rec.pending.atHandCount];
     if (actualCode === 'B' || actualCode === 'P' || actualCode === 'T') {
       const dung = actualCode === 'T' ? null : (actualCode === rec.pending.pick);
@@ -348,8 +419,13 @@ function buildTableReal(tableKey, shoeId, roundNum, sides, isFallback) {
   rec.lastSig = sigStr;
   const nextRound = currentRound + 1;
   if (currentHandCount > 0 && (!rec.pending || rec.pending.atHandCount !== currentHandCount)) {
-    const sig = predictNextSignal(sides);
-    rec.pending = { round: nextRound, atHandCount: currentHandCount, pick: sig.pick, conf: sig.conf, lot_hoa: !!sig.lot_hoa, status: 'PENDING', status_label: '⏳' };
+    const sig = predictNextSignal(sides, rec.history);
+    rec.pending = {
+      shoeId: currentShoe || rec.shoeId || 'S0',
+      round: nextRound, atHandCount: currentHandCount,
+      pick: sig.pick, conf: sig.conf, lot_hoa: !!sig.lot_hoa,
+      status: 'PENDING', status_label: '⏳'
+    };
   } else if (rec.pending) {
     rec.pending.status = 'PENDING';
     rec.pending.status_label = '⏳';
@@ -451,7 +527,8 @@ async function verifyClientToken(req, env) {
   if (!rec || !rec.key) return null;
   const nowSec = Math.floor(Date.now() / 1000);
   if (rec.expiresAt && rec.expiresAt > 0 && nowSec > Number(rec.expiresAt)) return null;
-  const cached = memDb.keys.get(String(rec.key).toUpperCase());
+  const code = String(rec.key).toUpperCase();
+  const cached = memDb.keys.get(code);
   if (cached && cached.rec && (cached.rec.revoked || cached.rec.banned)) return null;
   const urlHost = normalizeHost(new URL(req.url).hostname);
   const fwdHost = normalizeHost(req.headers.get('X-Forwarded-Host') || req.headers.get('X-Client-Host') || '');
@@ -462,10 +539,31 @@ async function verifyClientToken(req, env) {
   return { token: tok, keyRec: rec };
 }
 
-async function notifyTelegramKeyActivation(env, request, keyRec, keyCode, isNewDevice, clientHost) {
+function nextPickOf(built) {
+  return (built && built.next && built.next.pick === 'B') ? 'BANKER' : 'PLAYER';
+}
+function nextCodeOf(built) {
+  return (built && built.next && built.next.pick) || 'P';
+}
+function nextConfOf(built) {
+  return (built && built.next && typeof built.next.conf === 'number') ? built.next.conf : 0;
+}
+function nextLotHoaOf(built) {
+  return !!(built && built.next && built.next.lot_hoa);
+}
+
+async function sendTelegramHtml(env, text, replyMarkup) {
   const botToken = String((env && (env.TELEGRAM_BOT_TOKEN || env.BOT_TOKEN)) || TELEGRAM_BOT_TOKEN_DEFAULT).trim();
   const adminId  = String((env && (env.TELEGRAM_ADMIN_ID || env.ADMIN_ID || env.TELEGRAM_CHAT_ID)) || TELEGRAM_ADMIN_ID_DEFAULT).trim();
   if (!botToken || !adminId) return;
+  await fetch('https://api.telegram.org/bot' + botToken + '/sendMessage', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ chat_id: adminId, text, parse_mode: 'HTML', disable_web_page_preview: true, reply_markup: replyMarkup })
+  }).catch(() => {});
+}
+
+async function notifyTelegramKeyActivation(env, request, keyRec, keyCode, isNewDevice, clientHost) {
   const expSec = Number(keyRec.expiresAt || 0);
   const forever = !!keyRec.forever;
   const expText = forever ? 'Vĩnh viễn' : (expSec > 0 ? new Date(expSec * 1000).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour12: false }) : 'Không giới hạn');
@@ -476,7 +574,6 @@ async function notifyTelegramKeyActivation(env, request, keyRec, keyCode, isNewD
   const reqUrl = new URL(request.url);
   const host = normalizeHost(clientHost || reqUrl.hostname);
   const webUrl = host ? ('https://' + host) : reqUrl.origin;
-  const NL = String.fromCharCode(10);
   const lines = [
     'Kích Hoạt Key Thành Công✅',
     '━━━━━━━━━━━━━━━━━━━━',
@@ -487,19 +584,11 @@ async function notifyTelegramKeyActivation(env, request, keyRec, keyCode, isNewD
     '🕒 Thời gian: ' + nowVn,
     '🛡️ Trạng thái: <b>ACTIVE • VERIFIED</b>'
   ];
-  const text = lines.join(NL);
   const replyMarkup = { inline_keyboard: [[{ text: '🟢 Mở Web', url: webUrl }, { text: '🔵 Hỗ trợ', url: SUPPORT_URL }]] };
-  await fetch('https://api.telegram.org/bot' + botToken + '/sendMessage', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ chat_id: adminId, text, parse_mode: 'HTML', disable_web_page_preview: true, reply_markup: replyMarkup })
-  }).catch(() => {});
+  await sendTelegramHtml(env, lines.join('\n'), replyMarkup);
 }
 
 async function notifyTelegramAdminLogin(env, request, adminUser, success, clientIp, ua, extra = {}) {
-  const botToken = String((env && (env.TELEGRAM_BOT_TOKEN || env.BOT_TOKEN)) || TELEGRAM_BOT_TOKEN_DEFAULT).trim();
-  const adminId  = String((env && (env.TELEGRAM_ADMIN_ID || env.ADMIN_ID || env.TELEGRAM_CHAT_ID)) || TELEGRAM_ADMIN_ID_DEFAULT).trim();
-  if (!botToken || !adminId) return;
   const nowVn = new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour12: false });
   const reqUrl = new URL(request.url);
   const host = normalizeHost(extra.host || reqUrl.hostname);
@@ -523,44 +612,28 @@ async function notifyTelegramAdminLogin(env, request, adminUser, success, client
   const city = request.headers.get('CF-IPCity') || '';
   const region = request.headers.get('CF-Region') || '';
   const locText = [city, region, colo].filter(Boolean).join(', ') || 'Không xác định';
-  const NL = String.fromCharCode(10);
-  const lines = [];
-  if (success) {
-    lines.push('🚨 <b>PHÁT HIỆN ĐĂNG NHẬP TÀI KHOẢN ADMIN</b> 🚨');
-    lines.push('━━━━━━━━━━━━━━━━━━━━');
-    lines.push('👤 Tài khoản: <b>' + String(adminUser || '').slice(0, 20) + '</b>');
-  } else {
-    lines.push('⚠️ <b>CẢNH BÁO: ĐĂNG NHẬP ADMIN THẤT BẠI</b> ⚠️');
-    lines.push('━━━━━━━━━━━━━━━━━━━━');
-    lines.push('👤 Tài khoản thử: <b>' + String(adminUser || '').slice(0, 20) + '</b>');
-    lines.push('❌ Lý do: <b>Sai mật khẩu</b>');
-  }
-  lines.push('🌐 Địa chỉ đăng nhập: <code>' + webUrl + '</code>');
-  lines.push('📡 IP: <code>' + clientIp + '</code>');
-  lines.push('🗺️ Vị trí (Cloudflare): <b>' + locText + '</b>');
-  lines.push('📱 Thiết bị: <b>' + device + '</b> · <b>' + browser + '</b>');
-  lines.push('📋 User-Agent: <code>' + String(ua || '').slice(0, 100) + '</code>');
-  lines.push('🕒 Thời gian: ' + nowVn);
-  lines.push('🔐 Trạng thái: <b>' + (success ? 'LOGIN SUCCESS' : 'LOGIN FAILED') + '</b>');
-  const text = lines.join(NL);
+  const lines = success
+    ? ['🚨 <b>PHÁT HIỆN ĐĂNG NHẬP TÀI KHOẢN ADMIN</b> 🚨', '━━━━━━━━━━━━━━━━━━━━', '👤 Tài khoản: <b>' + String(adminUser || '').slice(0, 20) + '</b>']
+    : ['⚠️ <b>CẢNH BÁO: ĐĂNG NHẬP ADMIN THẤT BẠI</b> ⚠️', '━━━━━━━━━━━━━━━━━━━━', '👤 Tài khoản thử: <b>' + String(adminUser || '').slice(0, 20) + '</b>', '❌ Lý do: <b>Sai mật khẩu</b>'];
+  lines.push(
+    '🌐 Địa chỉ đăng nhập: <code>' + webUrl + '</code>',
+    '📡 IP: <code>' + clientIp + '</code>',
+    '🗺️ Vị trí (Cloudflare): <b>' + locText + '</b>',
+    '📱 Thiết bị: <b>' + device + '</b> · <b>' + browser + '</b>',
+    '📋 User-Agent: <code>' + String(ua || '').slice(0, 100) + '</code>',
+    '🕒 Thời gian: ' + nowVn,
+    '🔐 Trạng thái: <b>' + (success ? 'LOGIN SUCCESS' : 'LOGIN FAILED') + '</b>'
+  );
   const replyMarkup = { inline_keyboard: [[{ text: '🟢 Mở Web', url: webUrl }, { text: '🔵 Hỗ trợ', url: SUPPORT_URL }]] };
-  await fetch('https://api.telegram.org/bot' + botToken + '/sendMessage', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ chat_id: adminId, text, parse_mode: 'HTML', disable_web_page_preview: true, reply_markup: replyMarkup })
-  }).catch(() => {});
+  await sendTelegramHtml(env, lines.join('\n'), replyMarkup);
 }
 
 async function notifyTelegramDeleteAllKeys(env, request, adminUser, deletedCount, keptCount, keepMode) {
-  const botToken = String((env && (env.TELEGRAM_BOT_TOKEN || env.BOT_TOKEN)) || TELEGRAM_BOT_TOKEN_DEFAULT).trim();
-  const adminId  = String((env && (env.TELEGRAM_ADMIN_ID || env.ADMIN_ID || env.TELEGRAM_CHAT_ID)) || TELEGRAM_ADMIN_ID_DEFAULT).trim();
-  if (!botToken || !adminId) return;
   const nowVn = new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour12: false });
   const clientIp = request.headers.get('CF-Connecting-IP') || request.headers.get('X-Forwarded-For') || '0.0.0.0';
   const reqUrl = new URL(request.url);
   const host = normalizeHost(reqUrl.hostname);
   const webUrl = host ? ('https://' + host) : reqUrl.origin;
-  const NL = String.fromCharCode(10);
   const lines = [
     '🗑️ <b>XOÁ TẤT CẢ KEY THÀNH CÔNG</b> 🗑️',
     '━━━━━━━━━━━━━━━━━━━━',
@@ -573,13 +646,8 @@ async function notifyTelegramDeleteAllKeys(env, request, adminUser, deletedCount
     '🕒 Thời gian: ' + nowVn,
     '⚠️ Trạng thái: <b>PURGED</b>'
   ];
-  const text = lines.join(NL);
   const replyMarkup = { inline_keyboard: [[{ text: '🟢 Mở Web', url: webUrl }, { text: '🔵 Hỗ trợ', url: SUPPORT_URL }]] };
-  await fetch('https://api.telegram.org/bot' + botToken + '/sendMessage', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ chat_id: adminId, text, parse_mode: 'HTML', disable_web_page_preview: true, reply_markup: replyMarkup })
-  }).catch(() => {});
+  await sendTelegramHtml(env, lines.join('\n'), replyMarkup);
 }
 
 export default {
@@ -597,7 +665,7 @@ export default {
     if (pathname === '/version') {
       return jsonResp({
         worker_version: WORKER_VERSION, build_time: BUILD_TIME,
-        theme: 'DARK_RED_ZEUSS',
+        theme: 'DARK_RED_ZEUSS', algo: 'ensemble-v2-recency-adaptive',
         features: {
           forever_key: true, real_ratios: true, pip_history: true, recommend_table: true,
           admin_ip_lock: true, admin_rate_limit: true, key_strict_format: true,
@@ -609,7 +677,7 @@ export default {
     if (pathname === '/health') {
       const list = await fetchUpstreamFeed(env, false);
       return jsonResp({
-        status: 'ok', runtime: 'trycloudflare-worker', version: WORKER_VERSION,
+        status: 'ok', runtime: 'cloudflare-worker', version: WORKER_VERSION,
         theme: 'DARK_RED_ZEUSS', kv: !!getKv(env), tables: list.length,
         endpoints: { g_feed: true, g_metrics: true, g_ledger: true, g_auth: true, admin_login_notify: true, delete_all_keys: true }
       }, 200, request);
@@ -620,16 +688,14 @@ export default {
       if (!auth) return jsonResp({ success: false, error: 'Unauthorized' }, 401, request);
       const force = url.searchParams.get('force') === '1';
       const allData = await buildAllData(env, ctx, force);
-      const data = allData.map(x => {
-        const seq = x.seq || [];
-        return {
-          table: x.table, result: x.result, round: x.round || String(seq.length), shoeId: x.shoeId || '',
-          isFallback: !!x.isFallback,
-          du_doan: (x.built.next && x.built.next.pick === 'B') ? 'BANKER' : 'PLAYER',
-          confidence: x.built.next ? x.built.next.conf : 0,
-          lot_hoa: !!(x.built.next && x.built.next.lot_hoa), roadGrid: null
-        };
-      });
+      const data = allData.map(x => ({
+        table: x.table, result: x.result, round: x.round || String(x.seq.length), shoeId: x.shoeId || '',
+        isFallback: !!x.isFallback,
+        du_doan: nextPickOf(x.built),
+        confidence: nextConfOf(x.built),
+        lot_hoa: nextLotHoaOf(x.built),
+        roadGrid: null
+      }));
       return jsonResp(await encryptAesGcm({ success: true, source: 'live', data }, auth.token, secret), 200, request);
     }
     if (pathname === '/g/metrics') {
@@ -641,12 +707,11 @@ export default {
         table: x.table, accuracy: x.built.accuracy, correct: x.built.correct, wrong: x.built.wrong, evaluated: x.built.evaluated,
         rankScore: x.built.accuracy,
         next_prediction: {
-          du_doan: (x.built.next && x.built.next.pick === 'B') ? 'BANKER' : 'PLAYER',
-          code: x.built.next ? x.built.next.pick : 'P',
-          conf: x.built.next ? x.built.next.conf : 0,
-          lot_hoa: !!(x.built.next && x.built.next.lot_hoa)
+          du_doan: nextPickOf(x.built),
+          code: nextCodeOf(x.built),
+          conf: nextConfOf(x.built),
+          lot_hoa: nextLotHoaOf(x.built)
         },
-        // ✅ BỎ giới hạn 5 phiên — trả ĐẦY ĐỦ hands
         hands: x.built.hands,
         roadGrid: null
       }));
@@ -665,14 +730,12 @@ export default {
       const found = allData.find(x => x.table.toUpperCase() === String(tb).toUpperCase());
       if (!found) return jsonResp(await encryptAesGcm({ success: false, error: 'Không có bàn ' + tb }, auth.token, secret), 200, request);
       return jsonResp(await encryptAesGcm({
-        success: true, table: found.table,
-        // ✅ BỎ giới hạn — trả ĐẦY ĐỦ hands
-        hands: found.built.hands,
+        success: true, table: found.table, hands: found.built.hands,
         next_prediction: {
-          du_doan: (found.built.next && found.built.next.pick === 'B') ? 'BANKER' : 'PLAYER',
-          code: found.built.next ? found.built.next.pick : 'P',
-          conf: found.built.next ? found.built.next.conf : 0,
-          lot_hoa: !!(found.built.next && found.built.next.lot_hoa)
+          du_doan: nextPickOf(found.built),
+          code: nextCodeOf(found.built),
+          conf: nextConfOf(found.built),
+          lot_hoa: nextLotHoaOf(found.built)
         },
         accuracy: found.built.accuracy, correct: found.built.correct, wrong: found.built.wrong,
         evaluated_hands: found.built.evaluated, max_win_streak: found.built.max_win_streak, ties: found.built.ties
@@ -734,7 +797,7 @@ export default {
     }
 
     if (request.method === 'POST' && pathname === '/api/admin/keys') {
-      if (!allowRate(request, 'adm_create', 3, 60)) return jsonResp({ success: false, error: 'Quá nhiều yêu cầu tạo key, thử lại sau 1 phút' }, 429, request);
+      if (!allowRate(request, 'adm_create', 10, 60)) return jsonResp({ success: false, error: 'Quá nhiều yêu cầu tạo key, thử lại sau 1 phút' }, 429, request);
       if (!(await verifyAdmin(request, env))) return jsonResp({ success: false, error: 'Chưa đăng nhập admin' }, 401, request);
       const body = await request.json().catch(() => ({}));
       const domain = normalizeHost(body.domain || '*');
@@ -801,11 +864,16 @@ export default {
           cursor = page.list_complete ? undefined : page.cursor;
         } while (cursor);
       }
+      const deletedSet = new Set();
       for (const name of kvNames) {
         const code = name.slice(4);
-        const rec = await getKeyRecord(env, code, false);
+        const rec = kv ? await kv.get(name, { type: 'json' }).catch(() => null) : null;
         if (keepForever && rec && rec.forever) { keptKv++; continue; }
-        try { if (kv) await kv.delete(name); deletedKv++; } catch (_) { failedKv++; }
+        try {
+          if (kv) await kv.delete(name);
+          deletedKv++;
+          deletedSet.add(code);
+        } catch (_) { failedKv++; }
       }
       let deletedRam = 0, keptRam = 0;
       for (const [code, entry] of Array.from(memDb.keys.entries())) {
@@ -813,6 +881,7 @@ export default {
         if (keepForever && rec && rec.forever) { keptRam++; continue; }
         memDb.keys.delete(code);
         deletedRam++;
+        deletedSet.add(code);
       }
       memDb.keysListCache.t = 0;
       memDb.keysListCache.names = null;
@@ -820,10 +889,10 @@ export default {
       memDb.realStore.clear();
       memDb.allDataCache.t = 0;
       const clientIp = request.headers.get('CF-Connecting-IP') || '0.0.0.0';
-      const notify = notifyTelegramDeleteAllKeys(env, request, adminUser, deletedKv + deletedRam, keptKv + keptRam, keepForever ? 'keep_forever' : 'delete_all').catch(() => {});
+      const notify = notifyTelegramDeleteAllKeys(env, request, adminUser, deletedSet.size, keptKv + keptRam, keepForever ? 'keep_forever' : 'delete_all').catch(() => {});
       if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(notify);
       return jsonResp({
-        success: true, deletedFromKv: deletedKv, failedKv, deletedFromRam: deletedRam,
+        success: true, deletedUnique: deletedSet.size, deletedFromKv: deletedKv, failedKv, deletedFromRam: deletedRam,
         keptKv, keptRam, totalKvFound: kvNames.length, keepForever, adminIp: clientIp,
         message: 'Đã xoá key thành công' + (keepForever ? ' (giữ key vĩnh viễn)' : '')
       }, 200, request);
@@ -945,9 +1014,9 @@ export default {
         success: true, source: 'live',
         data: allData.map(x => ({
           table: x.table, result: x.result, shoeId: x.shoeId, round: x.round, isFallback: !!x.isFallback,
-          du_doan: (x.built.next && x.built.next.pick === 'B') ? 'BANKER' : 'PLAYER',
-          confidence: x.built.next ? x.built.next.conf : 0,
-          lot_hoa: !!(x.built.next && x.built.next.lot_hoa),
+          du_doan: nextPickOf(x.built),
+          confidence: nextConfOf(x.built),
+          lot_hoa: nextLotHoaOf(x.built),
           pending_round: x.built.next ? x.built.next.round : null,
           accuracy: x.built.accuracy, correct: x.built.correct, wrong: x.built.wrong,
           evaluated: x.built.evaluated, max_win_streak: x.built.max_win_streak
@@ -964,7 +1033,7 @@ export default {
       const totalCorrect = allData.reduce((s, x) => s + x.built.correct, 0);
       const totalWrong = allData.reduce((s, x) => s + x.built.wrong, 0);
       const avgAcc = totalEval > 0 ? Math.round((totalCorrect / totalEval) * 10000) / 100 : 0;
-      const strongTables = allData.filter(x => x.built.next && x.built.next.lot_hoa).map(x => x.table);
+      const strongTables = allData.filter(x => nextLotHoaOf(x.built)).map(x => x.table);
       return jsonResp(await encryptAesGcm({ success: true, totalTables, totalEval, totalCorrect, totalWrong, avgAcc, strongTables }, auth.token, secret), 200, request);
     }
 
@@ -980,7 +1049,7 @@ export default {
         const totalCorrect = allData.reduce((s, x) => s + x.built.correct, 0);
         const totalWrong = allData.reduce((s, x) => s + x.built.wrong, 0);
         const avgAcc = totalEval > 0 ? Math.round((totalCorrect / totalEval) * 10000) / 100 : 0;
-        const strongTables = allData.filter(x => x.built.next && x.built.next.lot_hoa).map(x => x.table);
+        const strongTables = allData.filter(x => nextLotHoaOf(x.built)).map(x => x.table);
         return jsonResp(await encryptAesGcm({ success: true, totalTables, totalEval, totalCorrect, totalWrong, avgAcc, strongTables }, tok, secret), 200, request);
       }
       if (pathname === '/api/dudoan') {
@@ -988,9 +1057,9 @@ export default {
           success: true, source: 'live',
           data: allData.map(x => ({
             table: x.table, result: x.result, shoeId: x.shoeId, round: x.round, isFallback: !!x.isFallback,
-            du_doan: (x.built.next && x.built.next.pick === 'B') ? 'BANKER' : 'PLAYER',
-            confidence: x.built.next ? x.built.next.conf : 0,
-            lot_hoa: !!(x.built.next && x.built.next.lot_hoa),
+            du_doan: nextPickOf(x.built),
+            confidence: nextConfOf(x.built),
+            lot_hoa: nextLotHoaOf(x.built),
             pending_round: x.built.next ? x.built.next.round : null,
             status: 'PENDING', status_label: '⏳', last_settled: x.built.hands[0] || null,
             accuracy: x.built.accuracy, correct: x.built.correct, wrong: x.built.wrong,
@@ -1003,8 +1072,8 @@ export default {
           data: allData.map(x => ({
             table: x.table, hands: x.built.hands,
             next_prediction: {
-              du_doan: (x.built.next && x.built.next.pick === 'B') ? 'BANKER' : 'PLAYER',
-              code: x.built.next.pick, conf: x.built.next.conf, lot_hoa: !!x.built.next.lot_hoa
+              du_doan: nextPickOf(x.built),
+              code: nextCodeOf(x.built), conf: nextConfOf(x.built), lot_hoa: nextLotHoaOf(x.built)
             },
             accuracy: x.built.accuracy, correct: x.built.correct, wrong: x.built.wrong, evaluated: x.built.evaluated
           }))
@@ -1017,8 +1086,8 @@ export default {
           data: allData.map(x => ({
             table: x.table, hands: x.built.hands,
             next_prediction: {
-              du_doan: (x.built.next && x.built.next.pick === 'B') ? 'BANKER' : 'PLAYER',
-              code: x.built.next.pick, conf: x.built.next.conf, lot_hoa: !!x.built.next.lot_hoa
+              du_doan: nextPickOf(x.built),
+              code: nextCodeOf(x.built), conf: nextConfOf(x.built), lot_hoa: nextLotHoaOf(x.built)
             },
             accuracy: x.built.accuracy, correct: x.built.correct, wrong: x.built.wrong, evaluated_hands: x.built.evaluated
           }))
@@ -1028,8 +1097,8 @@ export default {
         return jsonResp(await encryptAesGcm({
           success: true, table: found.table, hands: found.built.hands,
           next_prediction: {
-            du_doan: found.built.next.pick === 'B' ? 'BANKER' : 'PLAYER',
-            code: found.built.next.pick, conf: found.built.next.conf, lot_hoa: !!found.built.next.lot_hoa
+            du_doan: nextPickOf(found.built),
+            code: nextCodeOf(found.built), conf: nextConfOf(found.built), lot_hoa: nextLotHoaOf(found.built)
           },
           accuracy: found.built.accuracy, correct: found.built.correct, wrong: found.built.wrong,
           evaluated_hands: found.built.evaluated, max_win_streak: found.built.max_win_streak, ties: found.built.ties
