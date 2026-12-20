@@ -99,6 +99,11 @@
   .btn-purge-all{background:linear-gradient(180deg,#ff0033 0%,#99001f 100%);color:#fff;border:none;padding:11px 18px;font-weight:900;font-size:13px;box-shadow:0 4px 0 #660014, 0 0 20px var(--red-glow), inset 0 1px 0 rgba(255,255,255,0.4);cursor:pointer;text-transform:uppercase;border-radius:10px;letter-spacing:1.5px;transition:all 0.15s}
   .btn-purge-all:active{transform:translateY(2px);box-shadow:0 2px 0 #660014}
 
+  .tool-panel{background:linear-gradient(135deg,#120404 0%,#080000 100%);border:1px solid var(--border-strong);border-radius:14px;padding:14px;margin-bottom:14px;box-shadow:inset 0 2px 8px rgba(0,0,0,0.8)}
+  .tool-title{font-size:12px;font-weight:900;letter-spacing:1.2px;text-transform:uppercase;color:var(--yellow);margin-bottom:10px}
+  .ip-list{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+  .ip-chip{display:inline-flex;align-items:center;gap:6px;background:#0a0000;border:1px solid var(--red-1);color:var(--silver-1);padding:5px 10px;border-radius:8px;font-size:11.5px;font-family:var(--font-mono);font-weight:800}
+
   .modal-mask{position:fixed;inset:0;background:rgba(0,0,0,0.9);backdrop-filter:blur(8px);display:none;align-items:center;justify-content:center;padding:16px;z-index:9999}
   .modal-mask.open{display:flex}
   .modal-card{width:min(460px,100%);background:var(--card);border:2px solid var(--red-1);box-shadow:0 0 40px var(--red-1), 0 8px 0 rgba(0,0,0,0.9);padding:22px;border-radius:16px}
@@ -156,6 +161,30 @@
         ⚠️ <b>VÙNG NGUY HIỂM:</b> Xoá vĩnh viễn tất cả key khỏi KV + RAM, đá tất cả người dùng ra ngoài
       </div>
       <button type="button" class="btn-purge-all" onclick="openPurgeModal()">🗑️ XOÁ TẤT CẢ KEY</button>
+    </div>
+
+    <div class="tool-panel">
+      <div class="tool-title">📢 THÔNG BÁO TỚI TRANG CHÍNH</div>
+      <div class="row">
+        <div><label>Nội dung thông báo</label><input id="noticeText" type="text" placeholder="VD: Bảo trì hệ thống lúc 22h..."></div>
+        <div><label>Mức hiển thị</label><select id="noticeType"><option value="info">🔵 Info</option><option value="warn">🟡 Cảnh báo</option><option value="danger">🔴 Khẩn cấp</option></select></div>
+      </div>
+      <button type="button" style="background:linear-gradient(180deg,#00aaff 0%,#006699 100%)" onclick="sendNotice()">📣 GỬI THÔNG BÁO</button>
+      <button type="button" style="background:linear-gradient(180deg,#5a4040 0%,#3a2020 100%);margin-left:8px" onclick="clearNotice()">✖ TẮT THÔNG BÁO</button>
+      <div class="msg" id="noticeMsg"></div>
+    </div>
+
+    <div class="tool-panel">
+      <div class="tool-title">🚫 BAN IP (CHẶN TRUY CẬP WEB)</div>
+      <div class="row">
+        <div><label>Địa chỉ IP cần chặn</label><input id="banIpInput" type="text" placeholder="VD: 1.2.3.4"></div>
+        <div style="display:flex;align-items:flex-end;gap:8px">
+          <button type="button" class="btn-ban" style="padding:11px 16px" onclick="banIp()">⛔ BAN IP</button>
+          <button type="button" class="btn-unban" style="padding:11px 16px" onclick="loadBannedIps()">🔄 TẢI DS IP</button>
+        </div>
+      </div>
+      <div class="ip-list" id="bannedIpList"><span style="font-size:12px;color:var(--silver-4)">Chưa tải danh sách IP bị chặn</span></div>
+      <div class="msg" id="ipMsg"></div>
     </div>
 
     <div class="row">
@@ -243,6 +272,8 @@ async function loginAdmin(){
   $('keyDomain').value = '*';
   $('domainInfo').textContent = '🌐 Tên miền: '+(data.domain||location.hostname)+' • Mặc định domain: * (mọi nơi)';
   loadKeys();
+  loadNotice();
+  loadBannedIps();
 }
 
 async function createKey(){
@@ -285,6 +316,64 @@ async function unbanKey(key){
   await fetch('/api/admin/keys/unrevoke', { method:'POST', headers:{'Content-Type':'application/json','Authorization':'Bearer '+adminToken}, body: JSON.stringify({ key }) });
   const k = allKeys.find(x=>x.key===key); if(k) k.banned = false;
   $('keyMsg').style.color='var(--green)'; $('keyMsg').textContent='🔓 Đã bỏ BAN '+key; loadKeys();
+}
+
+async function loadNotice(){
+  const res = await fetch('/api/admin/notice', { headers:{'Authorization':'Bearer '+adminToken} }).catch(()=>null);
+  if(!res || !res.ok) return;
+  const data = await res.json().catch(()=>({}));
+  if(data.notice){
+    $('noticeText').value = data.notice.text || '';
+    $('noticeType').value = data.notice.type || 'info';
+  }
+}
+async function sendNotice(){
+  const text = ($('noticeText').value || '').trim();
+  const type = $('noticeType').value || 'info';
+  const res = await fetch('/api/admin/notice', {
+    method:'POST', headers:{'Content-Type':'application/json','Authorization':'Bearer '+adminToken},
+    body: JSON.stringify({ enabled: true, text, type })
+  });
+  const data = await res.json().catch(()=>({}));
+  $('noticeMsg').style.color = data.success ? 'var(--green)' : 'var(--red-1)';
+  $('noticeMsg').textContent = data.success ? '📣 Đã gửi thông báo tới trang chính' : '❌ '+(data.error||'Lỗi gửi thông báo');
+}
+async function clearNotice(){
+  const res = await fetch('/api/admin/notice', {
+    method:'POST', headers:{'Content-Type':'application/json','Authorization':'Bearer '+adminToken},
+    body: JSON.stringify({ enabled: false, text: '', type: 'info' })
+  });
+  const data = await res.json().catch(()=>({}));
+  if(data.success){ $('noticeText').value = ''; $('noticeMsg').style.color='var(--green)'; $('noticeMsg').textContent='✖ Đã tắt thông báo trên trang chính'; }
+}
+
+async function loadBannedIps(){
+  const res = await fetch('/api/admin/ip-bans', { headers:{'Authorization':'Bearer '+adminToken} }).catch(()=>null);
+  if(!res || !res.ok) return;
+  const data = await res.json().catch(()=>({}));
+  const ips = Array.isArray(data.ips) ? data.ips : [];
+  if(!ips.length){ $('bannedIpList').innerHTML = '<span style="font-size:12px;color:var(--silver-4)">Không có IP nào bị chặn</span>'; return; }
+  $('bannedIpList').innerHTML = ips.map(ip => '<span class="ip-chip">'+ip+' <button type="button" class="btn-sm btn-unban" onclick="unbanIp(\''+ip+'\')">Gỡ</button></span>').join('');
+}
+async function banIp(){
+  const ip = ($('banIpInput').value || '').trim();
+  if(!ip){ $('ipMsg').style.color='var(--red-1)'; $('ipMsg').textContent='⚠️ Nhập IP cần chặn'; return; }
+  const res = await fetch('/api/admin/ip-bans', {
+    method:'POST', headers:{'Content-Type':'application/json','Authorization':'Bearer '+adminToken},
+    body: JSON.stringify({ action:'ban', ip })
+  });
+  const data = await res.json().catch(()=>({}));
+  $('ipMsg').style.color = data.success ? 'var(--green)' : 'var(--red-1)';
+  $('ipMsg').textContent = data.success ? ('⛔ Đã chặn IP '+ip) : ('❌ '+(data.error||'Lỗi ban IP'));
+  if(data.success){ $('banIpInput').value=''; loadBannedIps(); }
+}
+async function unbanIp(ip){
+  const res = await fetch('/api/admin/ip-bans', {
+    method:'POST', headers:{'Content-Type':'application/json','Authorization':'Bearer '+adminToken},
+    body: JSON.stringify({ action:'unban', ip })
+  });
+  const data = await res.json().catch(()=>({}));
+  if(data.success){ $('ipMsg').style.color='var(--green)'; $('ipMsg').textContent='🔓 Đã gỡ chặn IP '+ip; loadBannedIps(); }
 }
 
 function openPurgeModal(){
