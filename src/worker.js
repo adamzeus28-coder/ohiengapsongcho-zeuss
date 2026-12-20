@@ -1,9 +1,5 @@
 /**
- * ZEUSS BACCARAT SEXY - Worker v26 BLACK SILVER LUXURY
- * - Giữ nguyên toàn bộ logic v25
- * - Nâng cấp thuật toán: Lót Hoà chỉ khi cầu thật mạnh (conf >= 88)
- * - History client chỉ giữ 5 phiên gần nhất
- * - Telegram báo Admin login + Delete all keys
+ * ZEUSS BACCARAT SEXY - Worker v25
  */
 
 const FEED_URL = 'https://bcrsexy.onrender.com/api/baccarat';
@@ -11,8 +7,8 @@ const TELEGRAM_BOT_TOKEN_DEFAULT = '9096274918:AAGzGZV9Hwpwtkz-HNuPW0PdxRoTgB02K
 const TELEGRAM_ADMIN_ID_DEFAULT  = '6593165942';
 const SUPPORT_URL = 'https://t.me/cskhzeuss9';
 
-const WORKER_VERSION = 'v26-black-silver-luxury';
-const BUILD_TIME = '2026-12-21T02:00:00Z';
+const WORKER_VERSION = 'v25';
+const BUILD_TIME = '2026-12-21T00:00:00Z';
 
 const TTL_TOKEN_CACHE_MS = 5 * 60 * 1000;
 const TTL_KEY_CACHE_MS   = 30 * 60 * 1000;
@@ -153,7 +149,9 @@ function jsonResp(obj, status = 200, request = null) {
 function normalizeUpstreamList(parsed) {
   if (Array.isArray(parsed)) return parsed;
   if (parsed && Array.isArray(parsed.data)) return parsed.data;
-  if (parsed && parsed.data && typeof parsed.data === 'object') return Object.entries(parsed.data).map(([k, v]) => Object.assign({ table: k }, v));
+  if (parsed && parsed.data && typeof parsed.data === 'object') {
+    return Object.entries(parsed.data).map(([k, v]) => Object.assign({ table: k }, v));
+  }
   if (parsed && parsed.tables && Array.isArray(parsed.tables)) return parsed.tables;
   return [];
 }
@@ -172,41 +170,39 @@ async function fetchUpstreamFeed(env, force = false) {
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const parsed = await res.json();
     const list = normalizeUpstreamList(parsed).filter(r => r && (r.table || r.name || r.id));
-    if (list.length) { memDb.feedCache = { t: now, list }; return list; }
+    if (list.length) {
+      memDb.feedCache = { t: now, list };
+      return list;
+    }
   } catch (_) {}
   return memDb.feedCache.list.length ? memDb.feedCache.list : [];
 }
-function cleanSides(raw) { return String(raw || '').toUpperCase().split('').filter(c => c === 'B' || c === 'P' || c === 'T'); }
-function ensureTableSeq(tableName, rawSides) { return { seq: Array.isArray(rawSides) ? rawSides : [], isFallback: false }; }
+function cleanSides(raw) {
+  return String(raw || '').toUpperCase().split('').filter(c => c === 'B' || c === 'P' || c === 'T');
+}
+function ensureTableSeq(tableName, rawSides) {
+  return { seq: Array.isArray(rawSides) ? rawSides : [], isFallback: false };
+}
 
-/* ═══════════════════════════════════════════════════════════════
-   THUẬT TOÁN NÂNG CẤP — LÓT HOÀ CHỈ CẦU CỰC MẠNH
-   ═══════════════════════════════════════════════════════════════ */
 function isStrongPattern(sides, conf) {
   const s = sides.filter(c => c !== 'T');
-  if (s.length < 8) return false;
+  if (s.length < 7) return false;
   const last = s[s.length - 1];
   let run = 1;
   for (let i = s.length - 2; i >= 0 && s[i] === last; i--) run++;
-  // Bệt dài >= 9 tay + conf cực cao
-  if (run >= 9 && conf >= 84) return true;
-  // Cầu 1-1 dài >= 10 nhịp
-  if (s.length >= 10 && conf >= 82) {
-    const t10 = s.slice(-10);
+  if (run >= 7 && conf >= 70) return true;
+  if (s.length >= 8 && conf >= 70) {
+    const t8 = s.slice(-8);
     let alt = true;
-    for (let j = 1; j < t10.length; j++) if (t10[j] === t10[j - 1]) { alt = false; break; }
+    for (let j = 1; j < t8.length; j++) if (t8[j] === t8[j - 1]) { alt = false; break; }
     if (alt) return true;
   }
-  // Cầu 2-2 dài >= 10 tay
-  if (s.length >= 10 && conf >= 86) {
-    const t10b = s.slice(-10);
-    const isPairRun = t10b[0] === t10b[1] && t10b[2] === t10b[3] && t10b[4] === t10b[5]
-      && t10b[6] === t10b[7] && t10b[8] === t10b[9]
-      && t10b[1] !== t10b[2] && t10b[3] !== t10b[4] && t10b[5] !== t10b[6] && t10b[7] !== t10b[8];
+  if (s.length >= 8 && conf >= 72) {
+    const t8b = s.slice(-8);
+    const isPairRun = t8b[0] === t8b[1] && t8b[2] === t8b[3] && t8b[4] === t8b[5] && t8b[6] === t8b[7]
+      && t8b[1] !== t8b[2] && t8b[3] !== t8b[4] && t8b[5] !== t8b[6];
     if (isPairRun) return true;
   }
-  // Bệt 7-8 tay + conf >= 90
-  if (run >= 7 && conf >= 90) return true;
   return false;
 }
 function sigMarkov(s, order) {
@@ -220,14 +216,14 @@ function sigMarkov(s, order) {
   }
   const tot = cB + cP;
   if (tot < 3) return null;
-  return { pick: cB >= cP ? 'B' : 'P', w: Math.min(2.2, (Math.abs(cB - cP) / tot) * 1.9 + tot * 0.07) };
+  return { pick: cB >= cP ? 'B' : 'P', w: Math.min(2, (Math.abs(cB - cP) / tot) * 1.8 + tot * 0.06) };
 }
 function sigBet(s) {
   if (!s.length) return null;
   const last = s[s.length - 1];
   let n = 1;
   for (let i = s.length - 2; i >= 0 && s[i] === last; i--) n++;
-  return { pick: n >= 3 ? (last === 'B' ? 'P' : 'B') : last, w: n >= 4 ? 1.6 : (n >= 3 ? 1.15 : 0.65) };
+  return { pick: n >= 3 ? (last === 'B' ? 'P' : 'B') : last, w: n >= 4 ? 1.5 : (n >= 3 ? 1.1 : 0.6) };
 }
 function sigPattern(s, m) {
   if (s.length < m + 3) return null;
@@ -240,7 +236,7 @@ function sigPattern(s, m) {
     }
   }
   if (hits < 2) return null;
-  return { pick: cB >= cP ? 'B' : 'P', w: Math.min(1.8, (Math.abs(cB - cP) / hits) * 1.7 + 0.25) };
+  return { pick: cB >= cP ? 'B' : 'P', w: Math.min(1.6, (Math.abs(cB - cP) / hits) * 1.6 + 0.2) };
 }
 function sigDrift(s, win) {
   const seg = s.slice(-win);
@@ -249,19 +245,7 @@ function sigDrift(s, win) {
   for (let i = 0; i < seg.length; i++) if (seg[i] === 'B') b++;
   const p = seg.length - b;
   if (b === p) return null;
-  return { pick: b > p ? 'P' : 'B', w: Math.min(1.6, Math.abs(b - p) / seg.length * 2.2) };
-}
-function sigAntiDrift(s) {
-  // Nâng cấp: phát hiện cầu bệt cuối shoe
-  if (s.length < 12) return null;
-  const last = s[s.length - 1];
-  let run = 1;
-  for (let i = s.length - 2; i >= 0 && s[i] === last; i--) run++;
-  if (run >= 5 && run <= 8) {
-    // Bệt 5-8 tay - cảnh giác bẻ cầu ở tay 9+
-    return { pick: last === 'B' ? 'P' : 'B', w: 0.85 };
-  }
-  return null;
+  return { pick: b > p ? 'P' : 'B', w: Math.min(1.5, Math.abs(b - p) / seg.length * 2) };
 }
 function predictNextSignal(sides) {
   const s = sides.filter(c => c !== 'T');
@@ -269,15 +253,14 @@ function predictNextSignal(sides) {
   const push = x => { if (x && x.w > 0) cands.push(x); };
   push(sigBet(s));
   [2, 3, 4, 5, 6].forEach(m => push(sigPattern(s, m)));
-  [1, 2, 3, 4].forEach(o => push(sigMarkov(s, o)));
+  [1, 2, 3].forEach(o => push(sigMarkov(s, o)));
   [20, 40, 80].forEach(w => push(sigDrift(s, w)));
-  push(sigAntiDrift(s));
   if (!cands.length) return { pick: s.length && s[s.length - 1] === 'B' ? 'P' : 'B', conf: 52, lot_hoa: false };
   let vB = 0, vP = 0;
   cands.forEach(c => { if (c.pick === 'B') vB += c.w; else vP += c.w; });
   const tot = vB + vP;
   const pick = vB >= vP ? 'B' : 'P';
-  const conf = tot > 0 ? Math.round(50 + Math.min(28, (Math.abs(vB - vP) / tot) * 50)) : 52;
+  const conf = tot > 0 ? Math.round(50 + Math.min(24, (Math.abs(vB - vP) / tot) * 45)) : 52;
   return { pick, conf, lot_hoa: isStrongPattern(sides, conf) };
 }
 
@@ -451,7 +434,10 @@ async function getKeyRecord(env, keyCode, forceKv = false) {
   const cached = memDb.keys.get(code);
   if (!forceKv && cached && now - cached.fetchedAt < TTL_KEY_CACHE_MS) return cached.rec;
   const kvRec = await kvGetJson(env, 'key:' + code, null);
-  if (kvRec) { memDb.keys.set(code, { rec: kvRec, fetchedAt: now }); return kvRec; }
+  if (kvRec) {
+    memDb.keys.set(code, { rec: kvRec, fetchedAt: now });
+    return kvRec;
+  }
   return cached ? cached.rec : null;
 }
 async function verifyClientToken(req, env) {
@@ -608,12 +594,10 @@ export default {
     if (pathname === '/version') {
       return jsonResp({
         worker_version: WORKER_VERSION, build_time: BUILD_TIME,
-        theme: 'BLACK_SILVER_LUXURY',
         features: {
           forever_key: true, real_ratios: true, pip_history: true, recommend_table: true,
           admin_ip_lock: true, admin_rate_limit: true, key_strict_format: true,
-          real_eval: true, admin_login_notify: true, delete_all_keys: true,
-          strong_hedge_only: true, history_trim: true
+          real_eval: true, admin_login_notify: true, delete_all_keys: true
         }
       }, 200, request);
     }
@@ -621,7 +605,8 @@ export default {
       const list = await fetchUpstreamFeed(env, false);
       return jsonResp({
         status: 'ok', runtime: 'trycloudflare-worker', version: WORKER_VERSION,
-        theme: 'BLACK_SILVER_LUXURY', kv: !!getKv(env), tables: list.length
+        kv: !!getKv(env), tables: list.length,
+        endpoints: { g_feed: true, g_metrics: true, g_ledger: true, g_auth: true, admin_login_notify: true, delete_all_keys: true }
       }, 200, request);
     }
 
@@ -656,7 +641,7 @@ export default {
           conf: x.built.next ? x.built.next.conf : 0,
           lot_hoa: !!(x.built.next && x.built.next.lot_hoa)
         },
-        hands: x.built.hands.slice(0, 5), roadGrid: null
+        hands: x.built.hands.slice(0, 30), roadGrid: null
       }));
       const totalEval = allData.reduce((s, x) => s + x.built.evaluated, 0);
       const totalCorrect = allData.reduce((s, x) => s + x.built.correct, 0);
@@ -669,11 +654,11 @@ export default {
       const tb = url.searchParams.get('table');
       const force = url.searchParams.get('force') === '1';
       const allData = await buildAllData(env, ctx, force);
-      if (!tb) return jsonResp(await encryptAesGcm({ success: true, data: allData.map(x => ({ table: x.table, hands: x.built.hands.slice(0, 5) })) }, auth.token, secret), 200, request);
+      if (!tb) return jsonResp(await encryptAesGcm({ success: true, data: allData.map(x => ({ table: x.table, hands: x.built.hands })) }, auth.token, secret), 200, request);
       const found = allData.find(x => x.table.toUpperCase() === String(tb).toUpperCase());
       if (!found) return jsonResp(await encryptAesGcm({ success: false, error: 'Không có bàn ' + tb }, auth.token, secret), 200, request);
       return jsonResp(await encryptAesGcm({
-        success: true, table: found.table, hands: found.built.hands.slice(0, 5),
+        success: true, table: found.table, hands: found.built.hands,
         next_prediction: {
           du_doan: (found.built.next && found.built.next.pick === 'B') ? 'BANKER' : 'PLAYER',
           code: found.built.next ? found.built.next.pick : 'P',
@@ -1007,7 +992,7 @@ export default {
       if (pathname === '/api/thongke') {
         return jsonResp(await encryptAesGcm({
           data: allData.map(x => ({
-            table: x.table, hands: x.built.hands.slice(0, 5),
+            table: x.table, hands: x.built.hands,
             next_prediction: {
               du_doan: (x.built.next && x.built.next.pick === 'B') ? 'BANKER' : 'PLAYER',
               code: x.built.next.pick, conf: x.built.next.conf, lot_hoa: !!x.built.next.lot_hoa
@@ -1021,7 +1006,7 @@ export default {
         if (!tb) return jsonResp(await encryptAesGcm({
           success: true,
           data: allData.map(x => ({
-            table: x.table, hands: x.built.hands.slice(0, 5),
+            table: x.table, hands: x.built.hands,
             next_prediction: {
               du_doan: (x.built.next && x.built.next.pick === 'B') ? 'BANKER' : 'PLAYER',
               code: x.built.next.pick, conf: x.built.next.conf, lot_hoa: !!x.built.next.lot_hoa
@@ -1032,7 +1017,7 @@ export default {
         const found = allData.find(x => x.table.toUpperCase() === String(tb).toUpperCase());
         if (!found) return jsonResp(await encryptAesGcm({ success: false, error: 'Không có bàn ' + tb }, tok, secret), 200, request);
         return jsonResp(await encryptAesGcm({
-          success: true, table: found.table, hands: found.built.hands.slice(0, 5),
+          success: true, table: found.table, hands: found.built.hands,
           next_prediction: {
             du_doan: found.built.next.pick === 'B' ? 'BANKER' : 'PLAYER',
             code: found.built.next.pick, conf: found.built.next.conf, lot_hoa: !!found.built.next.lot_hoa
