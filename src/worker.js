@@ -1,8 +1,9 @@
 /**
- * ZEUSS BACCARAT SEXY - Worker v25
- * + Xoá tất cả key đang hoạt động khỏi server (KV)
- * + Bảo mật trang /taokey (chỉ chấp nhận admin đã đăng nhập + IP lock)
- * + Giữ nguyên toàn bộ v24
+ * ZEUSS BACCARAT SEXY - Worker v26 BLACK SILVER LUXURY
+ * - Giữ nguyên toàn bộ logic v25
+ * - Nâng cấp thuật toán: Lót Hoà chỉ khi cầu thật mạnh (conf >= 88)
+ * - History client chỉ giữ 5 phiên gần nhất
+ * - Telegram báo Admin login + Delete all keys
  */
 
 const FEED_URL = 'https://bcrsexy.onrender.com/api/baccarat';
@@ -10,8 +11,8 @@ const TELEGRAM_BOT_TOKEN_DEFAULT = '9096274918:AAGzGZV9Hwpwtkz-HNuPW0PdxRoTgB02K
 const TELEGRAM_ADMIN_ID_DEFAULT  = '6593165942';
 const SUPPORT_URL = 'https://t.me/cskhzeuss9';
 
-const WORKER_VERSION = 'v25-delete-all-keys';
-const BUILD_TIME = '2026-12-21T00:00:00Z';
+const WORKER_VERSION = 'v26-black-silver-luxury';
+const BUILD_TIME = '2026-12-21T02:00:00Z';
 
 const TTL_TOKEN_CACHE_MS = 5 * 60 * 1000;
 const TTL_KEY_CACHE_MS   = 30 * 60 * 1000;
@@ -43,9 +44,7 @@ const memDb = {
   keysListCache: { t: 0, names: null }
 };
 
-function getKv(env) {
-  return (env && (env.KEYS_KV || env.ZEUSS_KV)) || null;
-}
+function getKv(env) { return (env && (env.KEYS_KV || env.ZEUSS_KV)) || null; }
 function kvGetJson(env, k, fallback = null) {
   const kv = getKv(env);
   if (!kv) return Promise.resolve(fallback);
@@ -56,11 +55,6 @@ function kvPutJson(env, k, val, ttlSec) {
   if (!kv) return Promise.resolve();
   const opts = ttlSec && ttlSec > 0 ? { expirationTtl: Math.max(60, Math.floor(ttlSec)) } : undefined;
   return kv.put(k, JSON.stringify(val), opts).catch(() => {});
-}
-async function kvDelete(env, k) {
-  const kv = getKv(env);
-  if (!kv) return Promise.resolve();
-  return kv.delete(k).catch(() => {});
 }
 async function kvListAllKeys(env, force = false) {
   const now = Date.now();
@@ -131,10 +125,7 @@ async function encryptAesGcm(obj, token, secret) {
   const tagLen = 16;
   const cipherBytes = encBytes.slice(0, encBytes.length - tagLen);
   const tagBytes = encBytes.slice(encBytes.length - tagLen);
-  return {
-    enc: true, alg: 'AES-256-GCM',
-    iv: toBase64(iv), tag: toBase64(tagBytes), cipher: toBase64(cipherBytes)
-  };
+  return { enc: true, alg: 'AES-256-GCM', iv: toBase64(iv), tag: toBase64(tagBytes), cipher: toBase64(cipherBytes) };
 }
 function corsHeaders(request) {
   const origin = request ? (request.headers.get('Origin') || '*') : '*';
@@ -162,9 +153,7 @@ function jsonResp(obj, status = 200, request = null) {
 function normalizeUpstreamList(parsed) {
   if (Array.isArray(parsed)) return parsed;
   if (parsed && Array.isArray(parsed.data)) return parsed.data;
-  if (parsed && parsed.data && typeof parsed.data === 'object') {
-    return Object.entries(parsed.data).map(([k, v]) => Object.assign({ table: k }, v));
-  }
+  if (parsed && parsed.data && typeof parsed.data === 'object') return Object.entries(parsed.data).map(([k, v]) => Object.assign({ table: k }, v));
   if (parsed && parsed.tables && Array.isArray(parsed.tables)) return parsed.tables;
   return [];
 }
@@ -183,39 +172,41 @@ async function fetchUpstreamFeed(env, force = false) {
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const parsed = await res.json();
     const list = normalizeUpstreamList(parsed).filter(r => r && (r.table || r.name || r.id));
-    if (list.length) {
-      memDb.feedCache = { t: now, list };
-      return list;
-    }
+    if (list.length) { memDb.feedCache = { t: now, list }; return list; }
   } catch (_) {}
   return memDb.feedCache.list.length ? memDb.feedCache.list : [];
 }
-function cleanSides(raw) {
-  return String(raw || '').toUpperCase().split('').filter(c => c === 'B' || c === 'P' || c === 'T');
-}
-function ensureTableSeq(tableName, rawSides) {
-  return { seq: Array.isArray(rawSides) ? rawSides : [], isFallback: false };
-}
+function cleanSides(raw) { return String(raw || '').toUpperCase().split('').filter(c => c === 'B' || c === 'P' || c === 'T'); }
+function ensureTableSeq(tableName, rawSides) { return { seq: Array.isArray(rawSides) ? rawSides : [], isFallback: false }; }
 
+/* ═══════════════════════════════════════════════════════════════
+   THUẬT TOÁN NÂNG CẤP — LÓT HOÀ CHỈ CẦU CỰC MẠNH
+   ═══════════════════════════════════════════════════════════════ */
 function isStrongPattern(sides, conf) {
   const s = sides.filter(c => c !== 'T');
-  if (s.length < 7) return false;
+  if (s.length < 8) return false;
   const last = s[s.length - 1];
   let run = 1;
   for (let i = s.length - 2; i >= 0 && s[i] === last; i--) run++;
-  if (run >= 7 && conf >= 70) return true;
-  if (s.length >= 8 && conf >= 70) {
-    const t8 = s.slice(-8);
+  // Bệt dài >= 9 tay + conf cực cao
+  if (run >= 9 && conf >= 84) return true;
+  // Cầu 1-1 dài >= 10 nhịp
+  if (s.length >= 10 && conf >= 82) {
+    const t10 = s.slice(-10);
     let alt = true;
-    for (let j = 1; j < t8.length; j++) if (t8[j] === t8[j - 1]) { alt = false; break; }
+    for (let j = 1; j < t10.length; j++) if (t10[j] === t10[j - 1]) { alt = false; break; }
     if (alt) return true;
   }
-  if (s.length >= 8 && conf >= 72) {
-    const t8b = s.slice(-8);
-    const isPairRun = t8b[0] === t8b[1] && t8b[2] === t8b[3] && t8b[4] === t8b[5] && t8b[6] === t8b[7]
-      && t8b[1] !== t8b[2] && t8b[3] !== t8b[4] && t8b[5] !== t8b[6];
+  // Cầu 2-2 dài >= 10 tay
+  if (s.length >= 10 && conf >= 86) {
+    const t10b = s.slice(-10);
+    const isPairRun = t10b[0] === t10b[1] && t10b[2] === t10b[3] && t10b[4] === t10b[5]
+      && t10b[6] === t10b[7] && t10b[8] === t10b[9]
+      && t10b[1] !== t10b[2] && t10b[3] !== t10b[4] && t10b[5] !== t10b[6] && t10b[7] !== t10b[8];
     if (isPairRun) return true;
   }
+  // Bệt 7-8 tay + conf >= 90
+  if (run >= 7 && conf >= 90) return true;
   return false;
 }
 function sigMarkov(s, order) {
@@ -229,14 +220,14 @@ function sigMarkov(s, order) {
   }
   const tot = cB + cP;
   if (tot < 3) return null;
-  return { pick: cB >= cP ? 'B' : 'P', w: Math.min(2, (Math.abs(cB - cP) / tot) * 1.8 + tot * 0.06) };
+  return { pick: cB >= cP ? 'B' : 'P', w: Math.min(2.2, (Math.abs(cB - cP) / tot) * 1.9 + tot * 0.07) };
 }
 function sigBet(s) {
   if (!s.length) return null;
   const last = s[s.length - 1];
   let n = 1;
   for (let i = s.length - 2; i >= 0 && s[i] === last; i--) n++;
-  return { pick: n >= 3 ? (last === 'B' ? 'P' : 'B') : last, w: n >= 4 ? 1.5 : (n >= 3 ? 1.1 : 0.6) };
+  return { pick: n >= 3 ? (last === 'B' ? 'P' : 'B') : last, w: n >= 4 ? 1.6 : (n >= 3 ? 1.15 : 0.65) };
 }
 function sigPattern(s, m) {
   if (s.length < m + 3) return null;
@@ -249,7 +240,7 @@ function sigPattern(s, m) {
     }
   }
   if (hits < 2) return null;
-  return { pick: cB >= cP ? 'B' : 'P', w: Math.min(1.6, (Math.abs(cB - cP) / hits) * 1.6 + 0.2) };
+  return { pick: cB >= cP ? 'B' : 'P', w: Math.min(1.8, (Math.abs(cB - cP) / hits) * 1.7 + 0.25) };
 }
 function sigDrift(s, win) {
   const seg = s.slice(-win);
@@ -258,7 +249,19 @@ function sigDrift(s, win) {
   for (let i = 0; i < seg.length; i++) if (seg[i] === 'B') b++;
   const p = seg.length - b;
   if (b === p) return null;
-  return { pick: b > p ? 'P' : 'B', w: Math.min(1.5, Math.abs(b - p) / seg.length * 2) };
+  return { pick: b > p ? 'P' : 'B', w: Math.min(1.6, Math.abs(b - p) / seg.length * 2.2) };
+}
+function sigAntiDrift(s) {
+  // Nâng cấp: phát hiện cầu bệt cuối shoe
+  if (s.length < 12) return null;
+  const last = s[s.length - 1];
+  let run = 1;
+  for (let i = s.length - 2; i >= 0 && s[i] === last; i--) run++;
+  if (run >= 5 && run <= 8) {
+    // Bệt 5-8 tay - cảnh giác bẻ cầu ở tay 9+
+    return { pick: last === 'B' ? 'P' : 'B', w: 0.85 };
+  }
+  return null;
 }
 function predictNextSignal(sides) {
   const s = sides.filter(c => c !== 'T');
@@ -266,14 +269,15 @@ function predictNextSignal(sides) {
   const push = x => { if (x && x.w > 0) cands.push(x); };
   push(sigBet(s));
   [2, 3, 4, 5, 6].forEach(m => push(sigPattern(s, m)));
-  [1, 2, 3].forEach(o => push(sigMarkov(s, o)));
+  [1, 2, 3, 4].forEach(o => push(sigMarkov(s, o)));
   [20, 40, 80].forEach(w => push(sigDrift(s, w)));
+  push(sigAntiDrift(s));
   if (!cands.length) return { pick: s.length && s[s.length - 1] === 'B' ? 'P' : 'B', conf: 52, lot_hoa: false };
   let vB = 0, vP = 0;
   cands.forEach(c => { if (c.pick === 'B') vB += c.w; else vP += c.w; });
   const tot = vB + vP;
   const pick = vB >= vP ? 'B' : 'P';
-  const conf = tot > 0 ? Math.round(50 + Math.min(24, (Math.abs(vB - vP) / tot) * 45)) : 52;
+  const conf = tot > 0 ? Math.round(50 + Math.min(28, (Math.abs(vB - vP) / tot) * 50)) : 52;
   return { pick, conf, lot_hoa: isStrongPattern(sides, conf) };
 }
 
@@ -447,10 +451,7 @@ async function getKeyRecord(env, keyCode, forceKv = false) {
   const cached = memDb.keys.get(code);
   if (!forceKv && cached && now - cached.fetchedAt < TTL_KEY_CACHE_MS) return cached.rec;
   const kvRec = await kvGetJson(env, 'key:' + code, null);
-  if (kvRec) {
-    memDb.keys.set(code, { rec: kvRec, fetchedAt: now });
-    return kvRec;
-  }
+  if (kvRec) { memDb.keys.set(code, { rec: kvRec, fetchedAt: now }); return kvRec; }
   return cached ? cached.rec : null;
 }
 async function verifyClientToken(req, env) {
@@ -510,7 +511,6 @@ async function notifyTelegramAdminLogin(env, request, adminUser, success, client
   const botToken = String((env && (env.TELEGRAM_BOT_TOKEN || env.BOT_TOKEN)) || TELEGRAM_BOT_TOKEN_DEFAULT).trim();
   const adminId  = String((env && (env.TELEGRAM_ADMIN_ID || env.ADMIN_ID || env.TELEGRAM_CHAT_ID)) || TELEGRAM_ADMIN_ID_DEFAULT).trim();
   if (!botToken || !adminId) return;
-
   const nowVn = new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour12: false });
   const reqUrl = new URL(request.url);
   const host = normalizeHost(extra.host || reqUrl.hostname);
@@ -524,19 +524,16 @@ async function notifyTelegramAdminLogin(env, request, adminUser, success, client
   else if (/mac os|macintosh/.test(uaLower)) device = 'macOS';
   else if (/linux/.test(uaLower)) device = 'Linux';
   else if (/cros/.test(uaLower)) device = 'ChromeOS';
-
   let browser = 'Không xác định';
   if (/edg\//.test(uaLower)) browser = 'Edge';
   else if (/chrome\//.test(uaLower) && !/edg\//.test(uaLower)) browser = 'Chrome';
   else if (/firefox\//.test(uaLower)) browser = 'Firefox';
   else if (/safari\//.test(uaLower) && !/chrome\//.test(uaLower)) browser = 'Safari';
   else if (/opr\//.test(uaLower) || /opera/.test(uaLower)) browser = 'Opera';
-
   const colo = request.headers.get('CF-IPCountry') || '??';
   const city = request.headers.get('CF-IPCity') || '';
   const region = request.headers.get('CF-Region') || '';
   const locText = [city, region, colo].filter(Boolean).join(', ') || 'Không xác định';
-
   const NL = String.fromCharCode(10);
   const lines = [];
   if (success) {
@@ -556,38 +553,24 @@ async function notifyTelegramAdminLogin(env, request, adminUser, success, client
   lines.push('📋 User-Agent: <code>' + String(ua || '').slice(0, 100) + '</code>');
   lines.push('🕒 Thời gian: ' + nowVn);
   lines.push('🔐 Trạng thái: <b>' + (success ? 'LOGIN SUCCESS' : 'LOGIN FAILED') + '</b>');
-
   const text = lines.join(NL);
   const replyMarkup = { inline_keyboard: [[{ text: '🟢 Mở Web', url: webUrl }, { text: '🔵 Hỗ trợ', url: SUPPORT_URL }]] };
-
   await fetch('https://api.telegram.org/bot' + botToken + '/sendMessage', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      chat_id: adminId,
-      text,
-      parse_mode: 'HTML',
-      disable_web_page_preview: true,
-      reply_markup: replyMarkup
-    })
+    body: JSON.stringify({ chat_id: adminId, text, parse_mode: 'HTML', disable_web_page_preview: true, reply_markup: replyMarkup })
   }).catch(() => {});
 }
 
-/* ═══════════════════════════════════════════════════════════════
-   NOTIFY DELETE ALL KEYS (NEW)
-   ═══════════════════════════════════════════════════════════════ */
 async function notifyTelegramDeleteAllKeys(env, request, adminUser, deletedCount, keptCount, keepMode) {
   const botToken = String((env && (env.TELEGRAM_BOT_TOKEN || env.BOT_TOKEN)) || TELEGRAM_BOT_TOKEN_DEFAULT).trim();
   const adminId  = String((env && (env.TELEGRAM_ADMIN_ID || env.ADMIN_ID || env.TELEGRAM_CHAT_ID)) || TELEGRAM_ADMIN_ID_DEFAULT).trim();
   if (!botToken || !adminId) return;
-
   const nowVn = new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour12: false });
   const clientIp = request.headers.get('CF-Connecting-IP') || request.headers.get('X-Forwarded-For') || '0.0.0.0';
-  const ua = request.headers.get('User-Agent') || 'Unknown';
   const reqUrl = new URL(request.url);
   const host = normalizeHost(reqUrl.hostname);
   const webUrl = host ? ('https://' + host) : reqUrl.origin;
-
   const NL = String.fromCharCode(10);
   const lines = [
     '🗑️ <b>XOÁ TẤT CẢ KEY THÀNH CÔNG</b> 🗑️',
@@ -603,17 +586,10 @@ async function notifyTelegramDeleteAllKeys(env, request, adminUser, deletedCount
   ];
   const text = lines.join(NL);
   const replyMarkup = { inline_keyboard: [[{ text: '🟢 Mở Web', url: webUrl }, { text: '🔵 Hỗ trợ', url: SUPPORT_URL }]] };
-
   await fetch('https://api.telegram.org/bot' + botToken + '/sendMessage', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      chat_id: adminId,
-      text,
-      parse_mode: 'HTML',
-      disable_web_page_preview: true,
-      reply_markup: replyMarkup
-    })
+    body: JSON.stringify({ chat_id: adminId, text, parse_mode: 'HTML', disable_web_page_preview: true, reply_markup: replyMarkup })
   }).catch(() => {});
 }
 
@@ -632,11 +608,12 @@ export default {
     if (pathname === '/version') {
       return jsonResp({
         worker_version: WORKER_VERSION, build_time: BUILD_TIME,
+        theme: 'BLACK_SILVER_LUXURY',
         features: {
           forever_key: true, real_ratios: true, pip_history: true, recommend_table: true,
           admin_ip_lock: true, admin_rate_limit: true, key_strict_format: true,
           real_eval: true, admin_login_notify: true, delete_all_keys: true,
-          taokey_hide: true
+          strong_hedge_only: true, history_trim: true
         }
       }, 200, request);
     }
@@ -644,12 +621,10 @@ export default {
       const list = await fetchUpstreamFeed(env, false);
       return jsonResp({
         status: 'ok', runtime: 'trycloudflare-worker', version: WORKER_VERSION,
-        kv: !!getKv(env), tables: list.length,
-        endpoints: { g_feed: true, g_metrics: true, g_ledger: true, g_auth: true, admin_login_notify: true, delete_all_keys: true }
+        theme: 'BLACK_SILVER_LUXURY', kv: !!getKv(env), tables: list.length
       }, 200, request);
     }
 
-    // ===== /g/* ROUTES =====
     if (pathname === '/g/feed') {
       const auth = await verifyClientToken(request, env);
       if (!auth) return jsonResp({ success: false, error: 'Unauthorized' }, 401, request);
@@ -681,7 +656,7 @@ export default {
           conf: x.built.next ? x.built.next.conf : 0,
           lot_hoa: !!(x.built.next && x.built.next.lot_hoa)
         },
-        hands: x.built.hands.slice(0, 30), roadGrid: null
+        hands: x.built.hands.slice(0, 5), roadGrid: null
       }));
       const totalEval = allData.reduce((s, x) => s + x.built.evaluated, 0);
       const totalCorrect = allData.reduce((s, x) => s + x.built.correct, 0);
@@ -694,11 +669,11 @@ export default {
       const tb = url.searchParams.get('table');
       const force = url.searchParams.get('force') === '1';
       const allData = await buildAllData(env, ctx, force);
-      if (!tb) return jsonResp(await encryptAesGcm({ success: true, data: allData.map(x => ({ table: x.table, hands: x.built.hands })) }, auth.token, secret), 200, request);
+      if (!tb) return jsonResp(await encryptAesGcm({ success: true, data: allData.map(x => ({ table: x.table, hands: x.built.hands.slice(0, 5) })) }, auth.token, secret), 200, request);
       const found = allData.find(x => x.table.toUpperCase() === String(tb).toUpperCase());
       if (!found) return jsonResp(await encryptAesGcm({ success: false, error: 'Không có bàn ' + tb }, auth.token, secret), 200, request);
       return jsonResp(await encryptAesGcm({
-        success: true, table: found.table, hands: found.built.hands,
+        success: true, table: found.table, hands: found.built.hands.slice(0, 5),
         next_prediction: {
           du_doan: (found.built.next && found.built.next.pick === 'B') ? 'BANKER' : 'PLAYER',
           code: found.built.next ? found.built.next.pick : 'P',
@@ -710,7 +685,6 @@ export default {
       }, auth.token, secret), 200, request);
     }
 
-    // ===== ADMIN LOGIN =====
     if (request.method === 'POST' && pathname === '/api/admin/login') {
       if (!allowRate(request, 'adm_login', 10, 60)) return jsonResp({ success: false, error: 'Quá nhiều lần thử' }, 429, request);
       const body = await request.json().catch(() => ({}));
@@ -718,7 +692,6 @@ export default {
       const inputPass = String(body.password || '');
       const clientIp = request.headers.get('CF-Connecting-IP') || request.headers.get('X-Forwarded-For') || '0.0.0.0';
       const ua = request.headers.get('User-Agent') || 'Unknown';
-
       if (inputUser !== adminUser || inputPass !== adminPass) {
         const notifyFail = notifyTelegramAdminLogin(env, request, inputUser, false, clientIp, ua, { host: url.hostname }).catch(() => {});
         if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(notifyFail);
@@ -731,7 +704,6 @@ export default {
       return jsonResp({ success: true, adminToken, domain: normalizeHost(url.hostname) }, 200, request);
     }
 
-    // ===== ADMIN KEYS LIST =====
     if (request.method === 'GET' && pathname === '/api/admin/keys') {
       if (!allowRate(request, 'adm_keys', 20, 60)) return jsonResp({ success: false, error: 'Quá nhiều yêu cầu' }, 429, request);
       if (!(await verifyAdmin(request, env))) return jsonResp({ success: false, error: 'Chưa đăng nhập admin' }, 401, request);
@@ -767,7 +739,6 @@ export default {
       return jsonResp({ success: true, kvBound: !!getKv(env), keys }, 200, request);
     }
 
-    // ===== ADMIN CREATE KEY =====
     if (request.method === 'POST' && pathname === '/api/admin/keys') {
       if (!allowRate(request, 'adm_create', 3, 60)) return jsonResp({ success: false, error: 'Quá nhiều yêu cầu tạo key, thử lại sau 1 phút' }, 429, request);
       if (!(await verifyAdmin(request, env))) return jsonResp({ success: false, error: 'Chưa đăng nhập admin' }, 401, request);
@@ -776,17 +747,13 @@ export default {
       const isForever = body.forever === true;
       const maxDevices = Math.max(1, Math.min(50, Number(body.maxDevices || 1)));
       const customKey = String(body.key || '').trim().toUpperCase();
-
       let keyCode;
       if (customKey) {
-        if (!/^[A-Z0-9\-]{6,24}$/.test(customKey)) {
-          return jsonResp({ success: false, error: 'Key custom không hợp lệ (6-24 ký tự, chỉ chữ/số/gạch)' }, 400, request);
-        }
+        if (!/^[A-Z0-9\-]{6,24}$/.test(customKey)) return jsonResp({ success: false, error: 'Key custom không hợp lệ (6-24 ký tự, chỉ chữ/số/gạch)' }, 400, request);
         keyCode = customKey;
       } else {
         keyCode = 'ZEUSS-' + randomHex(4).toUpperCase();
       }
-
       const nowSec = Math.floor(Date.now() / 1000);
       let durationHours = 24, durationDays = 1, expiresAt = nowSec + 86400, forever = false;
       if (isForever) {
@@ -798,7 +765,6 @@ export default {
         durationDays = Math.round((durationHours / 24) * 100) / 100;
         expiresAt = nowSec + durationSec;
       }
-
       const rec = {
         key: keyCode, domain: domain || '*',
         durationHours, durationDays, maxDevices, devices: [],
@@ -823,16 +789,13 @@ export default {
       return jsonResp({ success: true, kvPersisted, key: rec }, 200, request);
     }
 
-    // ===== ADMIN DELETE ALL KEYS =====
     if (request.method === 'POST' && pathname === '/api/admin/keys/purge') {
       if (!allowRate(request, 'adm_purge', 2, 300)) return jsonResp({ success: false, error: 'Quá nhiều yêu cầu purge, thử lại sau 5 phút' }, 429, request);
       if (!(await verifyAdmin(request, env))) return jsonResp({ success: false, error: 'Chưa đăng nhập admin' }, 401, request);
       const body = await request.json().catch(() => ({}));
       const confirmWord = String(body.confirm || '').trim().toUpperCase();
       const keepForever = body.keepForever === true;
-      if (confirmWord !== 'PURGE-ALL') {
-        return jsonResp({ success: false, error: 'Cần xác nhận bằng chữ "PURGE-ALL"' }, 400, request);
-      }
+      if (confirmWord !== 'PURGE-ALL') return jsonResp({ success: false, error: 'Cần xác nhận bằng chữ "PURGE-ALL"' }, 400, request);
       const kv = getKv(env);
       let deletedKv = 0, failedKv = 0, keptKv = 0;
       const kvNames = [];
@@ -847,24 +810,13 @@ export default {
       for (const name of kvNames) {
         const code = name.slice(4);
         const rec = await getKeyRecord(env, code, false);
-        if (keepForever && rec && rec.forever) {
-          keptKv++;
-          continue;
-        }
-        try {
-          if (kv) await kv.delete(name);
-          deletedKv++;
-        } catch (_) {
-          failedKv++;
-        }
+        if (keepForever && rec && rec.forever) { keptKv++; continue; }
+        try { if (kv) await kv.delete(name); deletedKv++; } catch (_) { failedKv++; }
       }
       let deletedRam = 0, keptRam = 0;
       for (const [code, entry] of Array.from(memDb.keys.entries())) {
         const rec = entry && entry.rec;
-        if (keepForever && rec && rec.forever) {
-          keptRam++;
-          continue;
-        }
+        if (keepForever && rec && rec.forever) { keptRam++; continue; }
         memDb.keys.delete(code);
         deletedRam++;
       }
@@ -873,24 +825,12 @@ export default {
       memDb.tokens.clear();
       memDb.realStore.clear();
       memDb.allDataCache.t = 0;
-
       const clientIp = request.headers.get('CF-Connecting-IP') || '0.0.0.0';
-      const notify = notifyTelegramDeleteAllKeys(
-        env, request, adminUser, deletedKv + deletedRam, keptKv + keptRam,
-        keepForever ? 'keep_forever' : 'delete_all'
-      ).catch(() => {});
+      const notify = notifyTelegramDeleteAllKeys(env, request, adminUser, deletedKv + deletedRam, keptKv + keptRam, keepForever ? 'keep_forever' : 'delete_all').catch(() => {});
       if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(notify);
-
       return jsonResp({
-        success: true,
-        deletedFromKv: deletedKv,
-        failedKv,
-        deletedFromRam: deletedRam,
-        keptKv,
-        keptRam,
-        totalKvFound: kvNames.length,
-        keepForever,
-        adminIp: clientIp,
+        success: true, deletedFromKv: deletedKv, failedKv, deletedFromRam: deletedRam,
+        keptKv, keptRam, totalKvFound: kvNames.length, keepForever, adminIp: clientIp,
         message: 'Đã xoá key thành công' + (keepForever ? ' (giữ key vĩnh viễn)' : '')
       }, 200, request);
     }
@@ -959,7 +899,6 @@ export default {
       return jsonResp({ success: true, message: 'Đã xóa lịch sử đối soát' }, 200, request);
     }
 
-    // ===== KEY AUTH =====
     if (request.method === 'POST' && (pathname === '/api/token' || pathname === '/auth' || pathname === '/g/auth' || pathname === '/g/token')) {
       if (!allowRate(request, 'token', 30, 60)) return jsonResp({ success: false, error: 'Quá nhiều yêu cầu xác thực' }, 429, request);
       const body = await request.json().catch(() => ({}));
@@ -1003,7 +942,6 @@ export default {
       }, 200, request);
     }
 
-    // ===== LEGACY FEED/METRICS =====
     if (pathname === '/feed' || pathname === '/g/feed-legacy') {
       const auth = await verifyClientToken(request, env);
       if (!auth) return jsonResp({ success: false, error: 'Unauthorized' }, 401, request);
@@ -1036,7 +974,6 @@ export default {
       return jsonResp(await encryptAesGcm({ success: true, totalTables, totalEval, totalCorrect, totalWrong, avgAcc, strongTables }, auth.token, secret), 200, request);
     }
 
-    // ===== /api/* ROUTES =====
     if (pathname.startsWith('/api/')) {
       const auth = await verifyClientToken(request, env);
       if (!auth) return jsonResp({ success: false, error: 'Unauthorized' }, 401, request);
@@ -1070,7 +1007,7 @@ export default {
       if (pathname === '/api/thongke') {
         return jsonResp(await encryptAesGcm({
           data: allData.map(x => ({
-            table: x.table, hands: x.built.hands,
+            table: x.table, hands: x.built.hands.slice(0, 5),
             next_prediction: {
               du_doan: (x.built.next && x.built.next.pick === 'B') ? 'BANKER' : 'PLAYER',
               code: x.built.next.pick, conf: x.built.next.conf, lot_hoa: !!x.built.next.lot_hoa
@@ -1084,7 +1021,7 @@ export default {
         if (!tb) return jsonResp(await encryptAesGcm({
           success: true,
           data: allData.map(x => ({
-            table: x.table, hands: x.built.hands,
+            table: x.table, hands: x.built.hands.slice(0, 5),
             next_prediction: {
               du_doan: (x.built.next && x.built.next.pick === 'B') ? 'BANKER' : 'PLAYER',
               code: x.built.next.pick, conf: x.built.next.conf, lot_hoa: !!x.built.next.lot_hoa
@@ -1095,7 +1032,7 @@ export default {
         const found = allData.find(x => x.table.toUpperCase() === String(tb).toUpperCase());
         if (!found) return jsonResp(await encryptAesGcm({ success: false, error: 'Không có bàn ' + tb }, tok, secret), 200, request);
         return jsonResp(await encryptAesGcm({
-          success: true, table: found.table, hands: found.built.hands,
+          success: true, table: found.table, hands: found.built.hands.slice(0, 5),
           next_prediction: {
             du_doan: found.built.next.pick === 'B' ? 'BANKER' : 'PLAYER',
             code: found.built.next.pick, conf: found.built.next.conf, lot_hoa: !!found.built.next.lot_hoa
