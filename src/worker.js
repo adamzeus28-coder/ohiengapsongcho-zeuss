@@ -10,7 +10,7 @@ const TELEGRAM_BOT_TOKEN_DEFAULT = '9096274918:AAGzGZV9Hwpwtkz-HNuPW0PdxRoTgB02K
 const TELEGRAM_ADMIN_ID_DEFAULT  = '6593165942';
 const SUPPORT_URL = 'https://t.me/cskhzeuss9';
 
-const WORKER_VERSION = 'v29-dark-red-zeuss-admin-full';
+const WORKER_VERSION = 'v31-black-luxury-tie-admin-full';
 const BUILD_TIME = '2026-12-21T10:00:00Z';
 
 const TTL_TOKEN_CACHE_MS = 5 * 60 * 1000;
@@ -388,6 +388,24 @@ function computeRecentHitBias(history) {
   const wins = recent.filter(h => h.dung === true).length;
   return Math.max(-0.15, Math.min(0.15, (wins / recent.length - 0.5) * 0.3));
 }
+
+/* ================= THUẬT TOÁN DỰ ĐOÁN HOÀ & LÓT HOÀ ..% ================= */
+function computeTieProb(sides) {
+  if (!Array.isArray(sides) || sides.length < 4) return 9.5;
+  const recent = sides.slice(-30);
+  const ties = recent.filter(c => c === 'T').length;
+  const empRate = (ties / recent.length) * 100;
+  let gap = 0;
+  for (let i = sides.length - 1; i >= 0; i--) {
+    if (sides[i] === 'T') break;
+    gap++;
+  }
+  const gapBonus = gap >= 18 ? Math.min(14, (gap - 17) * 1.1) : 0;
+  const lastTieAdj = gap === 0 ? -4.5 : 0;
+  const prob = 9.5 + empRate * 0.45 + gapBonus + lastTieAdj;
+  return Math.max(4.5, Math.min(34.5, Math.round(prob * 10) / 10));
+}
+
 function predictNextSignal(sides, history = null) {
   const s = sides.filter(c => c !== 'T');
   const cands = [];
@@ -408,7 +426,7 @@ function predictNextSignal(sides, history = null) {
   const vol = computeVolatility(s);
   const hitBias = computeRecentHitBias(history);
   const conf = Math.max(50, Math.min(82, Math.round(51 + margin * 38 - (vol - 0.5) * 8 + hitBias * 25)));
-  return { pick, conf, lot_hoa: isStrongPattern(sides, conf) };
+  const tieProb = computeTieProb(sides); const isTiePick = tieProb >= 24; return { pick: isTiePick ? 'T' : pick, conf: isTiePick ? Math.max(55, Math.min(80, Math.round(tieProb * 2.1))) : conf, tieProb, lot_hoa: isTiePick || isStrongPattern(sides, conf) };
 }
 
 function loadTableHist(tableKey) {
@@ -607,7 +625,8 @@ async function verifyClientToken(req, env) {
   return { token: tok, keyRec: rec };
 }
 
-function nextPickOf(built) { return (built && built.next && built.next.pick === 'B') ? 'BANKER' : 'PLAYER'; }
+function nextPickOf(built) { const p = built && built.next && built.next.pick; return p === 'B' ? 'BANKER' : (p === 'T' ? 'TIE' : 'PLAYER'); }
+function nextTieProbOf(built) { return (built && built.next && typeof built.next.tieProb === 'number') ? built.next.tieProb : 0; }
 function nextCodeOf(built) { return (built && built.next && built.next.pick) || 'P'; }
 function nextConfOf(built) { return (built && built.next && typeof built.next.conf === 'number') ? built.next.conf : 0; }
 function nextLotHoaOf(built) { return !!(built && built.next && built.next.lot_hoa); }
@@ -830,7 +849,7 @@ export default {
       const data = allData.map(x => ({
         table: x.table, result: x.result, round: x.round || String(x.seq.length), shoeId: x.shoeId || '',
         isFallback: !!x.isFallback, du_doan: nextPickOf(x.built), confidence: nextConfOf(x.built),
-        lot_hoa: nextLotHoaOf(x.built), roadGrid: null
+        lot_hoa: nextLotHoaOf(x.built), tie_prob: nextTieProbOf(x.built), lot_hoa_pct: nextTieProbOf(x.built), roadGrid: null
       }));
       return jsonResp(await encryptAesGcm({ success: true, source: 'live', data }, auth.token, secret), 200, request);
     }
@@ -841,7 +860,7 @@ export default {
       const data = allData.map(x => ({
         table: x.table, accuracy: x.built.accuracy, correct: x.built.correct, wrong: x.built.wrong, evaluated: x.built.evaluated,
         rankScore: x.built.accuracy,
-        next_prediction: { du_doan: nextPickOf(x.built), code: nextCodeOf(x.built), conf: nextConfOf(x.built), lot_hoa: nextLotHoaOf(x.built) },
+        next_prediction: { du_doan: nextPickOf(x.built), code: nextCodeOf(x.built), conf: nextConfOf(x.built), tie_prob: nextTieProbOf(x.built), lot_hoa_pct: nextTieProbOf(x.built), lot_hoa: nextLotHoaOf(x.built) },
         hands: x.built.hands, roadGrid: null
       }));
       const totalEval = allData.reduce((s, x) => s + x.built.evaluated, 0);
@@ -1152,7 +1171,7 @@ export default {
         return jsonResp(await encryptAesGcm({
           data: allData.map(x => ({
             table: x.table, hands: x.built.hands,
-            next_prediction: { du_doan: nextPickOf(x.built), code: nextCodeOf(x.built), conf: nextConfOf(x.built), lot_hoa: nextLotHoaOf(x.built) },
+            next_prediction: { du_doan: nextPickOf(x.built), code: nextCodeOf(x.built), conf: nextConfOf(x.built), tie_prob: nextTieProbOf(x.built), lot_hoa_pct: nextTieProbOf(x.built), lot_hoa: nextLotHoaOf(x.built) },
             accuracy: x.built.accuracy, correct: x.built.correct, wrong: x.built.wrong, evaluated: x.built.evaluated
           }))
         }, tok, secret), 200, request);
@@ -1163,7 +1182,7 @@ export default {
           success: true,
           data: allData.map(x => ({
             table: x.table, hands: x.built.hands,
-            next_prediction: { du_doan: nextPickOf(x.built), code: nextCodeOf(x.built), conf: nextConfOf(x.built), lot_hoa: nextLotHoaOf(x.built) },
+            next_prediction: { du_doan: nextPickOf(x.built), code: nextCodeOf(x.built), conf: nextConfOf(x.built), tie_prob: nextTieProbOf(x.built), lot_hoa_pct: nextTieProbOf(x.built), lot_hoa: nextLotHoaOf(x.built) },
             accuracy: x.built.accuracy, correct: x.built.correct, wrong: x.built.wrong, evaluated_hands: x.built.evaluated
           }))
         }, tok, secret), 200, request);
