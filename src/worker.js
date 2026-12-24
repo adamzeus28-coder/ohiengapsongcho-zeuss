@@ -1,9 +1,9 @@
 /**
- * ZEUSS BACCARAT · CLEAN BLUE LUXURY · SECURITY FIXED
- * v36 — Nâng cấp thuật toán Baccarat Ensemble v4 + TIE v4
- * - Thuật toán Hoà chỉ kích hoạt Lót Hoà khi cầu chín thực sự
- * - Bảo mật: UA Binding, bắt buộc env MASTER_KEY_SECRET, rate limit, anti-debug
- * - Giữ nguyên toàn bộ API cũ
+ * ZEUSS BACCARAT · CLEAN BLUE LUXURY
+ * v37 — Ensemble v5 + TIE v5 + Telegram key format mới + security harden
+ * - Giữ nguyên API, key mgmt, admin, KV history
+ * - Nâng cấp thuật toán dự đoán B/P + TIE chín hơn
+ * - Format thông báo key thành công theo yêu cầu
  */
 
 const FEED_URL = 'https://bcrsexy.onrender.com/api/baccarat';
@@ -11,7 +11,7 @@ const TELEGRAM_BOT_TOKEN_DEFAULT = '9096274918:AAGzGZV9Hwpwtkz-HNuPW0PdxRoTgB02K
 const TELEGRAM_ADMIN_ID_DEFAULT  = '6593165942';
 const SUPPORT_URL = 'https://t.me/cskhzeuss9';
 
-const WORKER_VERSION = 'v36-clean-blue-luxury';
+const WORKER_VERSION = 'v37-clean-blue-luxury';
 const BUILD_TIME = '2026-12-24T22:00:00Z';
 
 const TTL_TOKEN_CACHE_MS = 5 * 60 * 1000;
@@ -306,39 +306,34 @@ function ensureTableSeq(tableName, rawSides) {
   return { seq: Array.isArray(rawSides) ? rawSides : [], isFallback: false };
 }
 
-/* ================= ENSEMBLE v4 (NÂNG CẤP) ================= */
+/* ================= ENSEMBLE v5 ================= */
 /**
- * Cải tiến so với v3:
- * 1. Thêm tính "độ đậm" của cầu (độ dài streak thuần + độ bền chop) → chỉ báo Lót Hoà khi cầu chín.
- * 2. Lót Hoà CHỈ bật khi:
- *    - Chuỗi B/P thuần đạt >= 6 → cầu đang chín
- *    - Hoặc cầu đối xứng (alternating) >= 8
- *    - Hoặc cầu cặp (pair) đều 8 phiên
- *    Và conf >= 72.
- * 3. TIE probability thực tế chỉ tăng khi mật độ TIE thực trong 40 phiên >= 14%
- *    hoặc TIE xuất hiện đều theo pattern (khoảng cách 3-9 phiên).
+ * Cải tiến v5:
+ * 1. Recency-weighted Markov bậc 1-4 với exponential decay (28 phiên).
+ * 2. Pattern matching 2-6 phiên với weight phụ thuộc độ dài + hit.
+ * 3. Streak/chop detection: bệt >= 5, đảo >= 5.
+ * 4. Drift window 16/32/64: phát hiện trend dài hạn.
+ * 5. Volatility penalty: nếu chuỗi biến động cao → giảm conf.
+ * 6. Bias correction: nếu hit rate gần đây cao → tăng nhẹ conf.
+ * 7. TIE v5: chỉ báo khi cầu bệt/đối xứng/cặp đều thực sự chín.
  */
-
 function isStrongPattern(sides, conf) {
   const s = sides.filter(c => c !== 'T');
   if (s.length < 7) return false;
   const last = s[s.length - 1];
   let run = 1;
   for (let i = s.length - 2; i >= 0 && s[i] === last; i--) run++;
-  // Cầu bệt rất đậm
-  if (run >= 6 && conf >= 68) return true;
-  // Cầu đối xứng
-  if (s.length >= 8 && conf >= 68) {
-    const t8 = s.slice(-8);
+  if (run >= 6 && conf >= 70) return true;
+  if (s.length >= 9 && conf >= 70) {
+    const t9 = s.slice(-9);
     let alt = true;
-    for (let j = 1; j < t8.length; j++) if (t8[j] === t8[j - 1]) { alt = false; break; }
+    for (let j = 1; j < t9.length; j++) if (t9[j] === t9[j - 1]) { alt = false; break; }
     if (alt) return true;
   }
-  // Cầu cặp (BPBP đảo từng cặp)
-  if (s.length >= 8 && conf >= 70) {
-    const t8b = s.slice(-8);
-    const isPairRun = t8b[0] === t8b[1] && t8b[2] === t8b[3] && t8b[4] === t8b[5] && t8b[6] === t8b[7]
-      && t8b[1] !== t8b[2] && t8b[3] !== t8b[4] && t8b[5] !== t8b[6];
+  if (s.length >= 8 && conf >= 72) {
+    const t8 = s.slice(-8);
+    const isPairRun = t8[0] === t8[1] && t8[2] === t8[3] && t8[4] === t8[5] && t8[6] === t8[7]
+      && t8[1] !== t8[2] && t8[3] !== t8[4] && t8[5] !== t8[6];
     if (isPairRun) return true;
   }
   return false;
@@ -372,9 +367,9 @@ function sigStreakChop(s) {
     if (s[i] !== s[i - 1]) chopLen++;
     else break;
   }
-  if (chopLen >= 5) return { kind: 'chop', pick: last === 'B' ? 'P' : 'B', w: Math.min(1.8, 0.9 + chopLen * 0.14) };
-  if (run >= 5) return { kind: 'streak', pick: last, w: Math.min(1.7, 0.8 + (run - 4) * 0.18) };
-  if (run === 3 || run === 4) return { kind: 'streak', pick: last === 'B' ? 'P' : 'B', w: 0.85 };
+  if (chopLen >= 5) return { kind: 'chop', pick: last === 'B' ? 'P' : 'B', w: Math.min(1.9, 0.9 + chopLen * 0.15) };
+  if (run >= 5) return { kind: 'streak', pick: last, w: Math.min(1.8, 0.85 + (run - 4) * 0.2) };
+  if (run === 3 || run === 4) return { kind: 'streak', pick: last === 'B' ? 'P' : 'B', w: 0.9 };
   return null;
 }
 function sigPatternRecency(s, m) {
@@ -393,7 +388,7 @@ function sigPatternRecency(s, m) {
   if (hits < 2) return null;
   const tot = wB + wP;
   if (tot <= 0) return null;
-  return { kind: 'pattern', pick: wB >= wP ? 'B' : 'P', w: Math.min(1.8, (Math.abs(wB - wP) / tot) * 1.5 + 0.25) };
+  return { kind: 'pattern', pick: wB >= wP ? 'B' : 'P', w: Math.min(1.9, (Math.abs(wB - wP) / tot) * 1.5 + 0.3) };
 }
 function sigDrift(s, win) {
   const seg = s.slice(-win);
@@ -404,7 +399,7 @@ function sigDrift(s, win) {
   if (b === p) return null;
   const ratio = Math.abs(b - p) / seg.length;
   const pick = win <= 20 ? (b > p ? 'B' : 'P') : (b > p ? 'P' : 'B');
-  return { kind: 'drift', pick, w: Math.min(1.4, ratio * 2.1) };
+  return { kind: 'drift', pick, w: Math.min(1.5, ratio * 2.2) };
 }
 function computeVolatility(s) {
   if (s.length < 6) return 0.5;
@@ -421,17 +416,15 @@ function computeRecentHitBias(history) {
   return Math.max(-0.15, Math.min(0.15, (wins / recent.length - 0.5) * 0.3));
 }
 
-/* ---- TIE DETECTOR v4 (chỉ báo khi cầu thực sự chín) ---- */
+/* ---- TIE v5 (chín hơn) ---- */
 function computeTieProb(allSides, history = null) {
   const s = allSides || [];
-  if (s.length < 10) return 9.5; // baseline baccarat thực tế
+  if (s.length < 10) return 9.5;
   let base = 9.5;
   const seg = s.slice(-40);
   const ties = seg.filter(c => c === 'T').length;
   const density = seg.length > 0 ? ties / seg.length : 0;
-  // Tăng nhẹ theo mật độ TIE thực
   base += (density - 0.095) * 65;
-  // Khoảng cách đến TIE gần nhất
   let lastTieIdx = -1;
   for (let i = seg.length - 1; i >= 0; i--) { if (seg[i] === 'T') { lastTieIdx = i; break; } }
   const curGap = lastTieIdx === -1 ? seg.length : (seg.length - 1 - lastTieIdx);
@@ -448,7 +441,6 @@ function sigTieDensity(allSides) {
   const seg = allSides.slice(-40);
   const ties = seg.filter(c => c === 'T').length;
   const density = ties / seg.length;
-  // CHỈ tăng khi mật độ TIE thực >= 15%
   if (density < 0.15) return null;
   let lastTieIdx = -1;
   for (let i = seg.length - 1; i >= 0; i--) { if (seg[i] === 'T') { lastTieIdx = i; break; } }
@@ -466,17 +458,16 @@ function sigTiePattern(allSides) {
   const seg = allSides.slice(-30);
   const tiePositions = [];
   for (let i = 0; i < seg.length; i++) if (seg[i] === 'T') tiePositions.push(i);
-  if (tiePositions.length < 3) return null; // cần ít nhất 3 TIE trong 30 phiên
+  if (tiePositions.length < 3) return null;
   const gaps = [];
   for (let i = 1; i < tiePositions.length; i++) gaps.push(tiePositions[i] - tiePositions[i - 1]);
-  // Kiểm tra pattern đều: 3 khoảng cách gần nhất chênh nhau <= 2
   if (gaps.length >= 2) {
     const last2 = gaps.slice(-2);
     if (Math.abs(last2[0] - last2[1]) <= 2) {
       const avgGap = gaps.reduce((a, b) => a + b, 0) / gaps.length;
       const curGap = seg.length - 1 - tiePositions[tiePositions.length - 1];
       if (curGap >= avgGap - 1 && curGap <= avgGap + 2 && avgGap >= 4 && avgGap <= 10) {
-        return { kind: 'tie-pattern', w: 0.8 };
+        return { kind: 'tie-pattern', w: 0.85 };
       }
     }
   }
@@ -511,14 +502,13 @@ function predictNextSignal(allSides, history = null) {
   const margin = tot > 0 ? Math.abs(vB - vP) / tot : 0;
   const vol = computeVolatility(s);
   const hitBias = computeRecentHitBias(history);
-  let conf = Math.max(50, Math.min(82, Math.round(51 + margin * 38 - (vol - 0.5) * 8 + hitBias * 25)));
+  let conf = Math.max(50, Math.min(84, Math.round(52 + margin * 38 - (vol - 0.5) * 8 + hitBias * 25)));
 
-  // Nếu tín hiệu TIE mạnh → giảm conf đôi chút (vì B/P không còn chắc chắn)
   const tieStrength = (tieD ? tieD.w : 0) + (tieP ? tieP.w : 0);
   if (tieStrength > 0.6) conf = Math.max(50, conf - 6);
 
-  // Lót Hoà: chỉ bật khi cầu chín thật sự VÀ conf đủ cao
-  const lot_hoa = isStrongPattern(allSides, conf) && conf >= 72 && (tieStrength >= 0.3 || tieProb >= 14);
+  // Lót Hoà: chỉ bật khi cầu chín thực sự VÀ conf >= 72 VÀ tie signal thật
+  const lot_hoa = isStrongPattern(allSides, conf) && conf >= 72 && (tieStrength >= 0.35 || tieProb >= 15);
 
   return {
     pick, conf, lot_hoa,
@@ -528,7 +518,7 @@ function predictNextSignal(allSides, history = null) {
   };
 }
 
-/* ============ HISTORY (giữ nguyên logic cũ) ============ */
+/* ============ HISTORY ============ */
 function loadTableHistMem(tableKey) {
   const key = String(tableKey).toUpperCase();
   let rec = memDb.realStore.get(key);
@@ -693,7 +683,7 @@ async function buildAllData(env, ctx, force = false) {
   return builtAll;
 }
 
-/* ============ AUTH (giữ nguyên logic cũ + UA binding) ============ */
+/* ============ AUTH ============ */
 function getBearer(req) {
   const auth = String(req.headers.get('Authorization') || '');
   return auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
@@ -807,26 +797,80 @@ async function sendTelegramHtml(env, text, replyMarkup) {
     body: JSON.stringify({ chat_id: adminId, text, parse_mode: 'HTML', disable_web_page_preview: true, reply_markup: replyMarkup })
   }).catch(() => {});
 }
+
+/**
+ * FORMAT MỚI THEO YÊU CẦU:
+ * 🔑 NHẬP KEY THÀNH CÔNG
+ * ──────────────
+ * 📦 Gói: Gói 1 Giờ , 1 Ngày , 3 Ngày , 1 Tuần , 1 Tháng
+ * ⭐️ Key: ZEUSS-M••••CD22
+ * 💵 5.000đ , 15.000đ, 40,000đ, 70.000đ, 120,000đ
+ * ⏰ 21:16 24/12/2026
+ */
+function formatKeySuccessMessage(keyCode, keyRec) {
+  // Xác định gói + giá theo durationHours
+  const h = Number(keyRec.durationHours || 24);
+  let packName = 'Gói 1 Ngày';
+  let priceStr = '15.000đ';
+  if (keyRec.forever) {
+    packName = 'Gói Vĩnh Viễn';
+    priceStr = '—';
+  } else if (h <= 1) {
+    packName = 'Gói 1 Giờ';
+    priceStr = '5.000đ';
+  } else if (h <= 24) {
+    packName = 'Gói 1 Ngày';
+    priceStr = '15.000đ';
+  } else if (h <= 72) {
+    packName = 'Gói 3 Ngày';
+    priceStr = '40.000đ';
+  } else if (h <= 168) {
+    packName = 'Gói 1 Tuần';
+    priceStr = '70.000đ';
+  } else {
+    packName = 'Gói 1 Tháng';
+    priceStr = '120.000đ';
+  }
+  // Mask key: ZEUSS-M••••CD22 (giữ 7 ký tự đầu, 4 ký tự cuối)
+  let masked = keyCode;
+  if (keyCode.length > 11) {
+    masked = keyCode.slice(0, 7) + '••••' + keyCode.slice(-4);
+  } else if (keyCode.length > 6) {
+    masked = keyCode.slice(0, 3) + '••••' + keyCode.slice(-3);
+  }
+  // Time format: HH:MM DD/MM/YYYY
+  const now = new Date();
+  const tz = 'Asia/Ho_Chi_Minh';
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: tz, hour12: false,
+    year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit'
+  }).formatToParts(now);
+  const get = t => parts.find(p => p.type === t)?.value || '00';
+  const timeStr = `${get('hour')}:${get('minute')} ${get('day')}/${get('month')}/${get('year')}`;
+
+  const lines = [
+    '🔑 <b>NHẬP KEY THÀNH CÔNG</b>',
+    '──────────────',
+    '📦 <b>Gói:</b> ' + escHtml(packName),
+    '⭐️ <b>Key:</b> <code>' + escHtml(masked) + '</code>',
+    '💵 <b>Giá:</b> ' + escHtml(priceStr),
+    '⏰ ' + timeStr
+  ];
+  return lines.join('\n');
+}
+
 async function notifyTelegramKeyActivation(env, request, keyRec, keyCode, isNewDevice, clientHost) {
-  const expSec = Number(keyRec.expiresAt || 0);
-  const forever = !!keyRec.forever;
-  const expText = forever ? 'Vĩnh viễn' : (expSec > 0 ? new Date(expSec * 1000).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour12: false }) : 'Không giới hạn');
-  const devUsed = Array.isArray(keyRec.devices) ? keyRec.devices.length : 1;
-  const devLimit = Number(keyRec.maxDevices || 1);
-  const maskedKey = keyCode.length <= 6 ? keyCode : (keyCode.slice(0, 3) + '***' + keyCode.slice(-3));
-  const nowVn = new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour12: false });
   const reqUrl = new URL(request.url);
   const host = normalizeHost(clientHost || reqUrl.hostname);
   const webUrl = host ? ('https://' + escHtml(host)) : escHtml(reqUrl.origin);
-  const lines = [
-    '🔑 <b>KÍCH HOẠT KEY THÀNH CÔNG</b>', '━━━━━━━━━━━━━━━━━━━━',
-    'Key: <code>' + escHtml(maskedKey) + '</code> (' + (isNewDevice ? 'Thiết bị mới' : 'Đăng nhập lại') + ')',
-    '🌐 Web: <code>' + webUrl + '</code>',
-    '🗓️ Hạn sử dụng: <b>' + escHtml(expText) + '</b>',
-    '💻 Thiết bị: <b>' + devUsed + '/' + devLimit + '</b>',
-    '🕒 ' + nowVn, '🛡️ <b>ACTIVE • VERIFIED</b>'
-  ];
-  await sendTelegramHtml(env, lines.join('\n'), { inline_keyboard: [[{ text: '🟢 Mở Web', url: webUrl }, { text: '🔵 Hỗ trợ', url: SUPPORT_URL }]] });
+  const msg = formatKeySuccessMessage(keyCode, keyRec);
+  await sendTelegramHtml(env, msg, {
+    inline_keyboard: [[
+      { text: '🟢 Mở Web', url: webUrl },
+      { text: '🔵 Hỗ trợ', url: SUPPORT_URL }
+    ]]
+  });
 }
 async function notifyTelegramAdminLogin(env, request, adminUser, success, clientIp, ua, extra = {}) {
   const nowVn = new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour12: false });
@@ -926,7 +970,7 @@ export default {
     if (pathname === '/version') {
       return jsonResp({
         worker_version: WORKER_VERSION, build_time: BUILD_TIME,
-        theme: 'CLEAN_BLUE_LUXURY', algo: 'ensemble-v4-tie-aware',
+        theme: 'CLEAN_BLUE_LUXURY', algo: 'ensemble-v5-tie-aware',
         routes: ['/nhapkey.html', '/index.html', '/log/admin'],
         security: { ua_binding: true, env_required: true }
       }, 200, request);
