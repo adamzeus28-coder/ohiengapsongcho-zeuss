@@ -29,7 +29,9 @@ body{
   color:var(--navy);font-family:var(--font);font-size:14px;line-height:1.5;
   display:flex;align-items:center;justify-content:center;padding:16px;
   -webkit-font-smoothing:antialiased;
+  -webkit-user-select:none;user-select:none;
 }
+input{-webkit-user-select:text;user-select:text}
 .gate-card{width:min(440px,100%);background:var(--card);border:1px solid var(--border);border-radius:var(--radius-lg);padding:32px 26px;box-shadow:var(--shadow-xl);position:relative;overflow:hidden;animation:fadeIn 0.4s}
 @keyframes fadeIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
 .gate-card::before{content:'';position:absolute;top:0;left:0;right:0;height:4px;background:linear-gradient(90deg,transparent,var(--primary),transparent);animation:shimmer 3s linear infinite}
@@ -49,6 +51,7 @@ body{
 .gate-status{margin-top:14px;font-size:12.5px;font-weight:700;text-align:center;min-height:18px;color:var(--text-3)}
 .gate-status.ok{color:var(--green)}
 .gate-status.err{color:var(--red)}
+.gate-tip{margin-top:14px;padding:10px 12px;background:var(--bg-2);border:1px dashed var(--border);border-radius:10px;font-size:11.5px;font-weight:600;color:var(--text-3);line-height:1.6;text-align:center}
 </style>
 </head>
 <body>
@@ -60,6 +63,7 @@ body{
   <button class="gate-btn" id="gateBtn" onclick="activateKey()">🔓 KÍCH HOẠT</button>
   <a class="gate-support" href="https://t.me/cskhzeuss9" target="_blank" rel="noopener noreferrer">💬 YÊU CẦU HỖ TRỢ</a>
   <div class="gate-status" id="gateStatus"></div>
+  <div class="gate-tip">🔒 Kết nối được mã hóa AES-256-GCM<br>Không chia sẻ key cho người khác</div>
 </div>
 <script>
 const $ = id => document.getElementById(id);
@@ -110,12 +114,42 @@ async function activateKey(){
     $('gateBtn').disabled = false;
   }
 }
-document.addEventListener('keydown', e => { if(e.key === 'Enter') activateKey(); });
+
+// ===== BẢO MẬT NÂNG CAO =====
+// Chặn chuột phải / copy / drag
 document.addEventListener('contextmenu', e => e.preventDefault());
+document.addEventListener('copy', e => { if(!e.target.closest('input,textarea')) e.preventDefault(); });
+document.addEventListener('dragstart', e => e.preventDefault());
+
+// Anti-debug timing (chỉ khi tab visible, threshold 500ms)
+setInterval(() => {
+  if(document.visibilityState !== 'visible') return;
+  const t0 = performance.now();
+  debugger;
+  const t1 = performance.now();
+  if(t1 - t0 > 500){
+    console.clear();
+    document.body.innerHTML = '<div style="font-family:system-ui;padding:40px;text-align:center;color:#172554;font-weight:900;font-size:18px">⚠️ DevTools detected</div>';
+  }
+}, 3000);
+
+// Anti-iframe
+if(window.self !== window.top){
+  document.body.innerHTML = '';
+  try{ window.top.location = window.self.location; }catch(_){}
+}
+
+// Chặn F12 / Ctrl+U / Ctrl+S / Ctrl+Shift+I
 document.addEventListener('keydown', e => {
   const k = (e.key||'').toLowerCase();
-  if(e.key==='F12' || (e.ctrlKey && e.shiftKey && ['i','j','c','k'].includes(k)) || (e.ctrlKey && ['u','s'].includes(k))) e.preventDefault();
+  if(e.key==='F12' || (e.ctrlKey && e.shiftKey && ['i','j','c','k'].includes(k)) || (e.ctrlKey && ['u','s'].includes(k))){
+    e.preventDefault();
+    return false;
+  }
 });
+
+// Enter để submit
+document.addEventListener('keydown', e => { if(e.key === 'Enter') activateKey(); });
 </script>
 </body>
 </html>
