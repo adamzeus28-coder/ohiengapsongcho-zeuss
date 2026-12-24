@@ -1,9 +1,15 @@
 /**
  * ZEUSS BACCARAT · CLEAN BLUE LUXURY
- * - Thuật toán ENSEMBLE v3: B/P + Lót Hòa % (tính từ dữ liệu thực)
- * - Lịch sử lưu KV rolling (hist:<table>)
- * - Admin: Notice / Ban IP / Ban Key / Reset Devices / Revoke / Unrevoke / Extend
- * - Bảo mật: AES-256-GCM + HMAC-SHA256 + rate limit + IP whitelist + UA verify
+ * Routes:
+ *   GET  /                    -> chuyển hướng /nhapkey.html
+ *   GET  /nhapkey.html        -> trang nhập key
+ *   GET  /index.html          -> trang dự đoán (yêu cầu token qua API)
+ *   GET  /log/admin           -> trang admin (đăng nhập admin)
+ *   POST /g/token             -> cấp token từ key
+ *   GET  /g/feed              -> dữ liệu dự đoán (AES-GCM)
+ *   GET  /g/metrics           -> dữ liệu lịch sử + tỷ lệ (AES-GCM)
+ *   GET  /g/ledger            -> lịch sử theo bàn (AES-GCM)
+ *   /api/admin/*              -> API quản trị
  */
 
 const FEED_URL = 'https://bcrsexy.onrender.com/api/baccarat';
@@ -11,8 +17,8 @@ const TELEGRAM_BOT_TOKEN_DEFAULT = '9096274918:AAGzGZV9Hwpwtkz-HNuPW0PdxRoTgB02K
 const TELEGRAM_ADMIN_ID_DEFAULT  = '6593165942';
 const SUPPORT_URL = 'https://t.me/cskhzeuss9';
 
-const WORKER_VERSION = 'v33-clean-blue-luxury';
-const BUILD_TIME = '2026-12-24T16:00:00Z';
+const WORKER_VERSION = 'v34-clean-blue-luxury';
+const BUILD_TIME = '2026-12-24T18:00:00Z';
 
 const TTL_TOKEN_CACHE_MS = 5 * 60 * 1000;
 const TTL_KEY_CACHE_MS   = 30 * 60 * 1000;
@@ -241,7 +247,7 @@ function corsHeaders(request) {
   return {
     'Access-Control-Allow-Origin': origin === 'null' ? '*' : origin,
     'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Client-Host, X-Forwarded-Host, X-Device-FP',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Client-Host, X-Forwarded-Host',
     'Access-Control-Max-Age': '86400',
     'Vary': 'Origin'
   };
@@ -255,7 +261,6 @@ function jsonResp(obj, status = 200, request = null) {
       'X-Content-Type-Options': 'nosniff',
       'X-Frame-Options': 'DENY',
       'Referrer-Policy': 'no-referrer',
-      'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
       'X-Worker-Version': WORKER_VERSION,
       'X-Worker-Build': BUILD_TIME,
       ...corsHeaders(request)
@@ -860,6 +865,11 @@ export default {
       return new Response(null, { status: 204, headers: corsHeaders(request) });
     }
 
+    // Redirect root -> /nhapkey.html
+    if (pathname === '/' || pathname === '') {
+      return Response.redirect(new URL('/nhapkey.html', url.origin).toString(), 302);
+    }
+
     if (pathname !== '/health' && pathname !== '/version') {
       const clientIp = getClientIp(request);
       const banRec = await isIpBanned(env, clientIp);
@@ -872,11 +882,7 @@ export default {
       return jsonResp({
         worker_version: WORKER_VERSION, build_time: BUILD_TIME,
         theme: 'CLEAN_BLUE_LUXURY', algo: 'ensemble-v3-tie-aware',
-        features: {
-          forever_key: true, full_history: true, admin_notice: true,
-          ban_ip: true, ban_key: true, key_revoke_unrevoke_reset: true,
-          admin_login_notify: true, tie_prediction: true, rolling_kv_history: true
-        }
+        routes: ['/nhapkey.html', '/index.html', '/log/admin']
       }, 200, request);
     }
     if (pathname === '/health') {
@@ -1219,7 +1225,7 @@ export default {
       return jsonResp({ success: true, message: 'Đã xóa lịch sử đối soát' }, 200, request);
     }
 
-    /* ---- CLIENT TOKEN (hỗ trợ mọi alias) ---- */
+    /* ---- CLIENT TOKEN ---- */
     if (request.method === 'POST' && (pathname === '/g/token' || pathname === '/api/token' || pathname === '/auth' || pathname === '/g/auth')) {
       if (!allowRate(request, 'token', 20, 60)) return jsonResp({ success: false, error: 'Quá nhiều yêu cầu xác thực' }, 429, request);
       const body = await request.json().catch(() => ({}));
@@ -1258,29 +1264,21 @@ export default {
         expiresAt: Number(keyRec.expiresAt || 0), forever: !!keyRec.forever
       };
       const token = await createStatelessToken('TOK', tokRec, secret);
+      const aesKey = toBase64(await deriveSessionKeyBytes(token, secret));
       memDb.tokens.set(token, { rec: tokRec, fetchedAt: Date.now() });
       return jsonResp({
-        success: true, token, domain: keyRec.domain,
+        success: true, token, aesKey, domain: keyRec.domain,
         durationHours: keyRec.durationHours, durationDays: keyRec.durationDays,
         maxDevices: keyRec.maxDevices, expiresAt: keyRec.expiresAt, forever: !!keyRec.forever
       }, 200, request);
     }
 
-    /* ---- LEGACY /api/* ---- */
+    /* ---- LEGACY ---- */
     if (pathname.startsWith('/api/')) {
       const auth = await verifyClientToken(request, env);
       if (!auth) return jsonResp({ success: false, error: 'Unauthorized' }, 401, request);
       const allData = await buildAllData(env, ctx, url.searchParams.get('force') === '1');
       const tok = auth.token;
-      if (pathname === '/api/summary') {
-        const totalTables = allData.length;
-        const totalEval = allData.reduce((s, x) => s + x.built.evaluated, 0);
-        const totalCorrect = allData.reduce((s, x) => s + x.built.correct, 0);
-        const totalWrong = allData.reduce((s, x) => s + x.built.wrong, 0);
-        const avgAcc = totalEval > 0 ? Math.round((totalCorrect / totalEval) * 10000) / 100 : 0;
-        const strongTables = allData.filter(x => nextLotHoaOf(x.built)).map(x => x.table);
-        return jsonResp(await encryptAesGcm({ success: true, totalTables, totalEval, totalCorrect, totalWrong, avgAcc, strongTables }, tok, secret), 200, request);
-      }
       if (pathname === '/api/dudoan') {
         return jsonResp(await encryptAesGcm({
           success: true, source: 'live',
@@ -1293,43 +1291,6 @@ export default {
             accuracy: x.built.accuracy, correct: x.built.correct, wrong: x.built.wrong,
             evaluated: x.built.evaluated, max_win_streak: x.built.max_win_streak, historyCount: x.built.hands.length
           }))
-        }, tok, secret), 200, request);
-      }
-      if (pathname === '/api/thongke') {
-        return jsonResp(await encryptAesGcm({
-          data: allData.map(x => ({
-            table: x.table, hands: x.built.hands,
-            next_prediction: {
-              du_doan: nextPickOf(x.built), code: nextCodeOf(x.built), conf: nextConfOf(x.built),
-              lot_hoa: nextLotHoaOf(x.built), tie_prob: nextTieProbOf(x.built), tie_alert: nextTieAlertOf(x.built)
-            },
-            accuracy: x.built.accuracy, correct: x.built.correct, wrong: x.built.wrong, evaluated: x.built.evaluated
-          }))
-        }, tok, secret), 200, request);
-      }
-      if (pathname === '/api/history') {
-        const tb = url.searchParams.get('table');
-        if (!tb) return jsonResp(await encryptAesGcm({
-          success: true,
-          data: allData.map(x => ({
-            table: x.table, hands: x.built.hands,
-            next_prediction: {
-              du_doan: nextPickOf(x.built), code: nextCodeOf(x.built), conf: nextConfOf(x.built),
-              lot_hoa: nextLotHoaOf(x.built), tie_prob: nextTieProbOf(x.built), tie_alert: nextTieAlertOf(x.built)
-            },
-            accuracy: x.built.accuracy, correct: x.built.correct, wrong: x.built.wrong, evaluated_hands: x.built.evaluated
-          }))
-        }, tok, secret), 200, request);
-        const found = allData.find(x => x.table.toUpperCase() === String(tb).toUpperCase());
-        if (!found) return jsonResp(await encryptAesGcm({ success: false, error: 'Không có bàn ' + tb }, tok, secret), 200, request);
-        return jsonResp(await encryptAesGcm({
-          success: true, table: found.table, hands: found.built.hands,
-          next_prediction: {
-            du_doan: nextPickOf(found.built), code: nextCodeOf(found.built), conf: nextConfOf(found.built),
-            lot_hoa: nextLotHoaOf(found.built), tie_prob: nextTieProbOf(found.built), tie_alert: nextTieAlertOf(found.built)
-          },
-          accuracy: found.built.accuracy, correct: found.built.correct, wrong: found.built.wrong,
-          evaluated_hands: found.built.evaluated, max_win_streak: found.built.max_win_streak, ties: found.built.ties
         }, tok, secret), 200, request);
       }
     }
