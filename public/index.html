@@ -5,9 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="google" content="notranslate">
 <meta name="theme-color" content="#F4F8FF">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://bcrsexy.onrender.com; media-src 'self' https://www.image2url.com; img-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'">
-<meta http-equiv="X-Content-Type-Options" content="nosniff">
-<meta name="referrer" content="no-referrer">
 <title>ZEUSS Baccarat · Clean Blue Luxury</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -30,15 +27,7 @@
   --radius:18px;--radius-sm:12px;--radius-lg:24px;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{
-  margin:0;min-height:100vh;
-  background:radial-gradient(ellipse at 50% 0%,rgba(37,99,235,0.10) 0%,transparent 55%),
-    radial-gradient(ellipse at 0% 100%,rgba(37,99,235,0.06) 0%,transparent 45%),
-    radial-gradient(ellipse at 100% 100%,rgba(37,99,235,0.06) 0%,transparent 45%),
-    var(--bg);
-  color:var(--text);font-family:var(--font);font-size:14px;line-height:1.5;
-  padding:14px 12px 80px;-webkit-font-smoothing:antialiased;overflow-x:hidden;
-}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 0%,rgba(37,99,235,0.10) 0%,transparent 55%),radial-gradient(ellipse at 0% 100%,rgba(37,99,235,0.06) 0%,transparent 45%),radial-gradient(ellipse at 100% 100%,rgba(37,99,235,0.06) 0%,transparent 45%),var(--bg);color:var(--text);font-family:var(--font);font-size:14px;line-height:1.5;padding:14px 12px 80px;-webkit-font-smoothing:antialiased;overflow-x:hidden}
 button,input,select{font-family:inherit;font-size:inherit;color:inherit}
 
 .key-gate{position:fixed;inset:0;z-index:9000;background:linear-gradient(135deg,#F4F8FF 0%,#EEF4FF 50%,#DBEAFE 100%);display:flex;align-items:center;justify-content:center;padding:16px}
@@ -346,793 +335,622 @@ button,input,select{font-family:inherit;font-size:inherit;color:inherit}
 </div>
 
 <script>
-(function(){
-  'use strict';
-  const $ = id => document.getElementById(id);
-  const HIST_STORAGE_KEY = 'bcr_pred_history_v3';
-  const HIST_INTEGRITY_KEY = 'bcr_hist_hmac';
+const $ = id => document.getElementById(id);
+const HIST_STORAGE_KEY = 'bcr_pred_history_v1';
+const EP_TOKEN = '/g/token';
+const EP_FEED = '/g/feed';
+const EP_METRICS = '/g/metrics';
+const EP_LEDGER = '/g/ledger';
 
-  // SECURITY: Endpoint obfuscation bằng XOR + runtime derive (khó đọc hơn fromCharCode)
-  const _ep = (() => {
-    const xorKey = 0x5A;
-    const arr = {
-      t: [0x15,0x3D,0x15,0x2C,0x35,0x3B,0x35,0x34],
-      d: [0x15,0x3D,0x15,0x2C,0x3A,0x3B,0x3B,0x3A],
-      s: [0x15,0x3D,0x15,0x2C,0x37,0x3B,0x2A,0x28,0x3B,0x2A,0x39,0x2F],
-      h: [0x15,0x3D,0x15,0x2C,0x36,0x3B,0x3A,0x3D,0x3B,0x28]
-    };
-    const cache = {};
-    return k => {
-      if(cache[k]) return cache[k];
-      const bytes = arr[k] || [];
-      const out = String.fromCharCode(...bytes.map(b => b ^ xorKey));
-      cache[k] = out;
-      return out;
-    };
-  })();
+let sessionToken = sessionStorage.getItem('bcr_tok') || '';
+let allTables = [];
+let activeFilter = 'ALL';
+let pipTable = '';
+let detailTable = '';
+let recTable = '';
+let pollTimer = null;
+let wakeLock = null;
+let isPolling = false;
 
-  // ============ DEVICE FINGERPRINT (mạnh hơn) ============
-  function computeDeviceFp(){
-    try{
-      const parts = [
-        navigator.userAgent || '',
-        navigator.language || '',
-        (navigator.languages || []).join(',') || '',
-        String(screen.width) + 'x' + String(screen.height),
-        String(screen.colorDepth || ''),
-        String(new Date().getTimezoneOffset()),
-        (Intl.DateTimeFormat().resolvedOptions().timeZone || ''),
-        String(navigator.hardwareConcurrency || ''),
-        String(navigator.platform || ''),
-        // Canvas fingerprint nhẹ
-        (() => {
-          try{
-            const c = document.createElement('canvas');
-            c.width = 100; c.height = 30;
-            const x = c.getContext('2d');
-            x.textBaseline = 'top';
-            x.font = '14px Arial';
-            x.fillStyle = '#f60';
-            x.fillRect(0,0,100,30);
-            x.fillStyle = '#069';
-            x.fillText('ZEUSS', 2, 2);
-            return c.toDataURL().slice(-40);
-          } catch(_){ return ''; }
-        })()
-      ];
-      // Simple hash
-      let h = 0;
-      const s = parts.join('|');
-      for(let i = 0; i < s.length; i++){
-        h = ((h << 5) - h) + s.charCodeAt(i);
-        h = h & h;
-      }
-      return 'FP_' + Math.abs(h).toString(36) + '_' + s.length.toString(36);
-    } catch(_){ return 'FP_FALLBACK'; }
+const BGM_URLS = ['https://www.image2url.com/r2/default/audio/1797578249600-5ae8363d-ad74-43fd-9a82-513aea18319d.mp3','/bgm.mp3'];
+const bgmAudio = new Audio();
+bgmAudio.loop = true; bgmAudio.preload = 'none'; bgmAudio.volume = 0.35;
+let bgmSourceIdx = 0;
+let bgmMuted = sessionStorage.getItem('bcr_bgm_muted') === '1';
+let bgmUnlocked = false;
+function syncBgmButton(){
+  const btn = $('bgmBtn'); if(!btn) return;
+  const playing = !bgmAudio.paused && !bgmMuted;
+  btn.textContent = playing ? '🎵 Bật' : '🎵 Tắt';
+  btn.classList.toggle('active', playing);
+}
+async function startBgmOnInteraction(){
+  if(bgmMuted || bgmUnlocked) return;
+  bgmUnlocked = true;
+  if(!bgmAudio.src) bgmAudio.src = BGM_URLS[bgmSourceIdx];
+  try{ await bgmAudio.play(); syncBgmButton(); }catch(_){ bgmUnlocked = false; }
+}
+bgmAudio.addEventListener('error', () => {
+  bgmSourceIdx++;
+  if(bgmSourceIdx < BGM_URLS.length){
+    bgmAudio.src = BGM_URLS[bgmSourceIdx];
+    if(!bgmMuted && bgmUnlocked) bgmAudio.play().catch(()=>{});
   }
-  let deviceFpCache = '';
-  function getDeviceFp(){
-    if(deviceFpCache) return deviceFpCache;
-    deviceFpCache = computeDeviceFp();
-    return deviceFpCache;
+});
+bgmAudio.addEventListener('play', syncBgmButton);
+bgmAudio.addEventListener('pause', syncBgmButton);
+async function toggleBgm(){
+  if(!bgmAudio.paused){
+    bgmMuted = true; sessionStorage.setItem('bcr_bgm_muted','1');
+    bgmAudio.pause(); syncBgmButton(); return;
   }
+  bgmMuted = false; sessionStorage.removeItem('bcr_bgm_muted');
+  bgmUnlocked = true;
+  if(!bgmAudio.src){ bgmSourceIdx = 0; bgmAudio.src = BGM_URLS[0]; }
+  try{ await bgmAudio.play(); }catch(_){ syncBgmButton(); }
+}
+['pointerdown','keydown'].forEach(ev => document.addEventListener(ev, startBgmOnInteraction, { once: true, passive: true }));
 
-  // ============ AES key derivation (không lưu aesKey) ============
-  // Token = input; secret derive = SHA-256("bcr_v3:" + token)
-  async function deriveAesKey(token){
-    const enc = new TextEncoder().encode('bcr_v3:' + token);
-    const buf = await crypto.subtle.digest('SHA-256', enc);
-    return new Uint8Array(buf);
-  }
-  // Cache derived key trong RAM (không persist)
-  const aesKeyCache = new Map();
-
-  // ============ SESSION STATE ============
-  let sessionToken = sessionStorage.getItem('bcr_tok') || '';
-  let allTables = [];
-  let activeFilter = 'ALL';
-  let pipTable = '';
-  let detailTable = '';
-  let recTable = '';
-  let pollTimer = null;
-  let wakeLock = null;
-  let isPolling = false;
-
-  // ============ BGM ============
-  const BGM_URLS = ['https://www.image2url.com/r2/default/audio/1797578249600-5ae8363d-ad74-43fd-9a82-513aea18319d.mp3','/bgm.mp3'];
-  const bgmAudio = new Audio();
-  bgmAudio.loop = true; bgmAudio.preload = 'none'; bgmAudio.volume = 0.35;
-  let bgmSourceIdx = 0;
-  let bgmMuted = sessionStorage.getItem('bcr_bgm_muted') === '1';
-  let bgmUnlocked = false;
-  function syncBgmButton(){
-    const btn = $('bgmBtn'); if(!btn) return;
-    const playing = !bgmAudio.paused && !bgmMuted;
-    btn.textContent = playing ? '🎵 Bật' : '🎵 Tắt';
-    btn.classList.toggle('active', playing);
-  }
-  async function startBgmOnInteraction(){
-    if(bgmMuted || bgmUnlocked) return;
-    bgmUnlocked = true;
-    if(!bgmAudio.src) bgmAudio.src = BGM_URLS[bgmSourceIdx];
-    try{ await bgmAudio.play(); syncBgmButton(); }catch(_){ bgmUnlocked = false; }
-  }
-  bgmAudio.addEventListener('error', () => {
-    bgmSourceIdx++;
-    if(bgmSourceIdx < BGM_URLS.length){
-      bgmAudio.src = BGM_URLS[bgmSourceIdx];
-      if(!bgmMuted && bgmUnlocked) bgmAudio.play().catch(()=>{});
+function isHedgeShown(np){ return !!(np && np.lot_hoa && Number(np.conf||0) >= 70); }
+function getTieProb(np){ return (np && typeof np.tie_prob === 'number') ? np.tie_prob : 9.5; }
+function getDeviceId(){
+  try{
+    let d = localStorage.getItem('bcr_dev_id');
+    if(!d){
+      d = (crypto.randomUUID ? ('DEV-'+crypto.randomUUID()) : ('DEV-'+Math.random().toString(36).slice(2)+Date.now().toString(36)));
+      localStorage.setItem('bcr_dev_id', d);
     }
-  });
-  bgmAudio.addEventListener('play', syncBgmButton);
-  bgmAudio.addEventListener('pause', syncBgmButton);
-  window.toggleBgm = async function(){
-    if(!bgmAudio.paused){
-      bgmMuted = true; sessionStorage.setItem('bcr_bgm_muted','1');
-      bgmAudio.pause(); syncBgmButton(); return;
-    }
-    bgmMuted = false; sessionStorage.removeItem('bcr_bgm_muted');
-    bgmUnlocked = true;
-    if(!bgmAudio.src){ bgmSourceIdx = 0; bgmAudio.src = BGM_URLS[0]; }
-    try{ await bgmAudio.play(); }catch(_){ syncBgmButton(); }
-  };
-  ['pointerdown','keydown'].forEach(ev => document.addEventListener(ev, startBgmOnInteraction, { once: true, passive: true }));
+    return d;
+  }catch(_){ return 'DEV-GUEST-'+Math.random().toString(36).slice(2); }
+}
+function apiHeaders(){
+  const h = { 'Content-Type':'application/json', 'X-Client-Host': location.hostname };
+  if(sessionToken) h['Authorization'] = 'Bearer '+sessionToken;
+  return h;
+}
+async function deriveAesKey(token){
+  const enc = new TextEncoder().encode('TRYCLOUDFLARE_DEFAULT_SECRET:' + token);
+  const buf = await crypto.subtle.digest('SHA-256', enc);
+  return new Uint8Array(buf);
+}
+async function unpackFrame(raw){
+  if(!raw) return null;
+  if(!raw.enc) return raw;
+  if(!sessionToken) return null;
+  try{
+    const kRaw = await deriveAesKey(sessionToken);
+    const kObj = await crypto.subtle.importKey('raw', kRaw, {name:'AES-GCM'}, false, ['decrypt']);
+    const iv = Uint8Array.from(atob(raw.iv), c => c.charCodeAt(0));
+    const body = Uint8Array.from(atob(raw.cipher), c => c.charCodeAt(0));
+    const mac = Uint8Array.from(atob(raw.tag), c => c.charCodeAt(0));
+    const buf = new Uint8Array(body.length + mac.length);
+    buf.set(body,0); buf.set(mac, body.length);
+    const dec = await crypto.subtle.decrypt({name:'AES-GCM', iv}, kObj, buf);
+    return JSON.parse(new TextDecoder().decode(dec));
+  }catch(e){ return null; }
+}
 
-  // ============ HELPERS ============
-  function isHedgeShown(np){ return !!(np && np.lot_hoa && Number(np.conf||0) >= 70); }
-  function getTieProb(np){ return (np && typeof np.tie_prob === 'number') ? np.tie_prob : 9.5; }
-  function esc(s){ return String(s == null ? '' : s).replace(/[<>&"']/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[c])); }
-
-  function getDeviceId(){
-    try{
-      let d = sessionStorage.getItem('bcr_dev_id');
-      if(!d){
-        d = (crypto.randomUUID ? ('DEV-'+crypto.randomUUID()) : ('DEV-'+Math.random().toString(36).slice(2)+Date.now().toString(36)));
-        sessionStorage.setItem('bcr_dev_id', d);
-      }
-      return d;
-    }catch(_){ return 'DEV-GUEST-'+Math.random().toString(36).slice(2); }
-  }
-
-  function apiHeaders(){
-    const h = {
-      'Content-Type':'application/json',
-      'X-Client-Host': location.hostname,
-      'X-Device-FP': getDeviceFp()
-    };
-    if(sessionToken) h['Authorization'] = 'Bearer '+sessionToken;
-    return h;
-  }
-
-  async function unpackFrame(raw){
-    if(!raw) return null;
-    if(!raw.enc) return raw;
-    if(!sessionToken) return null;
-    try{
-      let kRaw = aesKeyCache.get(sessionToken);
-      if(!kRaw){
-        kRaw = await deriveAesKey(sessionToken);
-        aesKeyCache.set(sessionToken, kRaw);
-      }
-      const kObj = await crypto.subtle.importKey('raw', kRaw, {name:'AES-GCM'}, false, ['decrypt']);
-      const iv = Uint8Array.from(atob(raw.iv), c => c.charCodeAt(0));
-      const body = Uint8Array.from(atob(raw.cipher), c => c.charCodeAt(0));
-      const mac = Uint8Array.from(atob(raw.tag), c => c.charCodeAt(0));
-      const buf = new Uint8Array(body.length + mac.length);
-      buf.set(body,0); buf.set(mac, body.length);
-      const dec = await crypto.subtle.decrypt({name:'AES-GCM', iv}, kObj, buf);
-      return JSON.parse(new TextDecoder().decode(dec));
-    }catch(e){ return null; }
-  }
-
-  // ============ HISTORY (LOCAL) với HMAC integrity ============
-  async function computeHistoryHmac(dataStr){
-    try{
-      const key = await crypto.subtle.importKey(
-        'raw',
-        new TextEncoder().encode('zeuss_hist_' + getDeviceFp()),
-        { name: 'HMAC', hash: 'SHA-256' },
-        false, ['sign']
-      );
-      const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(dataStr));
-      return Array.from(new Uint8Array(sig), b => b.toString(16).padStart(2, '0')).join('');
-    } catch(_){ return ''; }
-  }
-  function loadSavedHistory(){
-    try{
-      const raw = localStorage.getItem(HIST_STORAGE_KEY) || '{}';
-      const storedHmac = localStorage.getItem(HIST_INTEGRITY_KEY) || '';
-      return JSON.parse(raw);
-    } catch(_){ return {}; }
-  }
-  async function verifyAndLoadHistory(){
-    try{
-      const raw = localStorage.getItem(HIST_STORAGE_KEY) || '{}';
-      const storedHmac = localStorage.getItem(HIST_INTEGRITY_KEY) || '';
-      if(!storedHmac) return JSON.parse(raw);
-      const expected = await computeHistoryHmac(raw);
-      if(expected !== storedHmac){
-        // Data bị sửa -> xóa và reset
-        localStorage.removeItem(HIST_STORAGE_KEY);
-        localStorage.removeItem(HIST_INTEGRITY_KEY);
-        return {};
-      }
-      return JSON.parse(raw);
-    } catch(_){ return {}; }
-  }
-  async function saveHistoryStore(store){
-    try{
-      const str = JSON.stringify(store);
-      const hmac = await computeHistoryHmac(str);
-      localStorage.setItem(HIST_STORAGE_KEY, str);
-      if(hmac) localStorage.setItem(HIST_INTEGRITY_KEY, hmac);
-    } catch(_){}
-  }
-  function historyKey(h){ return String(h.shoeId||'S0')+':'+Number(h.van||0); }
-  async function saveConfirmedHistory(tableName, hands){
-    try{
-      const store = loadSavedHistory();
-      const key = String(tableName||'').toUpperCase();
-      const prev = Array.isArray(store[key]) ? store[key] : [];
-      const byKey = new Map();
-      for(const h of prev){ if(h && h.ket_qua && h.ket_qua !== 'CHỜ') byKey.set(historyKey(h), h); }
-      for(const h of (hands||[])){
-        if(!h || !h.ket_qua || h.ket_qua === 'CHỜ') continue;
-        byKey.set(historyKey(h), Object.assign({}, byKey.get(historyKey(h))||{}, h));
-      }
-      store[key] = Array.from(byKey.values()).sort((a,b)=>Number(b.van||0)-Number(a.van||0)).slice(0,150);
-      await saveHistoryStore(store);
-    }catch(_){}
-  }
-
-  // ============ ACTIVATE KEY ============
-  window.activateKey = async function(){
-    startBgmOnInteraction();
-    const key = ($('gateKeyInput').value || '').trim().toUpperCase();
-    if(!key){ $('gateStatus').className='gate-status err'; $('gateStatus').textContent='⚠️ Vui lòng nhập key'; return; }
-    $('gateStatus').className='gate-status';
-    $('gateStatus').textContent='🔐 Đang xác thực...';
-    try{
-      const res = await fetch(_ep('t'), {
-        method:'POST',
-        headers:{'Content-Type':'application/json','X-Client-Host':location.hostname},
-        body: JSON.stringify({
-          key,
-          deviceId: getDeviceId(),
-          deviceFp: getDeviceFp(),
-          domain: location.hostname
-        })
-      });
-      const data = await res.json().catch(()=>({}));
-      if(!res.ok || !data || !data.success){
-        $('gateStatus').className='gate-status err';
-        $('gateStatus').textContent = '❌ '+esc((data&&data.error) ? data.error : ('Lỗi '+res.status));
-        return;
-      }
-      if(!data.token){
-        $('gateStatus').className='gate-status err';
-        $('gateStatus').textContent='❌ Server không trả token';
-        return;
-      }
-      // SECURITY: chỉ lưu token, KHÔNG lưu aesKey (derive lại từ token)
-      sessionToken = data.token;
-      sessionStorage.setItem('bcr_tok', sessionToken);
-      // Xóa cache key cũ
-      aesKeyCache.clear();
-      const dur = data.forever ? '♾️ Vĩnh viễn' : ('⏰ '+(data.durationDays||0)+' ngày');
-      $('gateMetaText').innerHTML = '✅ Key hợp lệ<br>🌐 Tên miền: '+esc(data.domain||'*')+'<br>'+dur+'<br>💻 Max thiết bị: '+data.maxDevices;
-      $('gateUnlockedBox').classList.add('on');
-      $('gateStatus').className='gate-status ok';
-      $('gateStatus').textContent='🎉 Kích hoạt thành công!';
-    }catch(e){
+async function activateKey(){
+  startBgmOnInteraction();
+  const key = ($('gateKeyInput').value || '').trim().toUpperCase();
+  if(!key){ $('gateStatus').className='gate-status err'; $('gateStatus').textContent='⚠️ Vui lòng nhập key'; return; }
+  $('gateStatus').className='gate-status';
+  $('gateStatus').textContent='🔐 Đang xác thực...';
+  try{
+    const res = await fetch(EP_TOKEN, {
+      method:'POST',
+      headers:{'Content-Type':'application/json','X-Client-Host':location.hostname},
+      body: JSON.stringify({ key, deviceId: getDeviceId(), domain: location.hostname })
+    });
+    const data = await res.json().catch(()=>({}));
+    if(!res.ok || !data || !data.success){
       $('gateStatus').className='gate-status err';
-      $('gateStatus').textContent='❌ Lỗi kết nối: '+esc(e.message||'không rõ');
-    }
-  };
-
-  window.logoutKey = function(){
-    try{
-      sessionStorage.removeItem('bcr_tok');
-      sessionStorage.removeItem('bcr_dev_id');
-    }catch(_){}
-    sessionToken=''; detailTable=''; recTable=''; pipTable=''; allTables=[];
-    aesKeyCache.clear();
-    if(pollTimer){ clearInterval(pollTimer); pollTimer=null; }
-    $('mainAppWrap').classList.remove('unlocked');
-    $('keyGate').style.display='flex';
-    $('gateUnlockedBox').classList.remove('on');
-    $('gateStatus').className='gate-status';
-    $('gateStatus').textContent='👋 Đã thoát phiên.';
-    $('gateKeyInput').value='';
-  };
-
-  // ============ REC BANNER ============
-  function computeRecScore(t){
-    const np = t.next_prediction || { conf:50, lot_hoa:false, du_doan:'PLAYER', code:'P' };
-    const conf = Number(np.conf)||0;
-    const ev = Number(t.evaluated)||0;
-    const acc = Number(t.accuracy)||0;
-    let score = conf; let reason = [];
-    const strongHedge = isHedgeShown(np);
-    if(strongHedge){ score += 25; reason.push('🔥 Lót Hòa'); }
-    if(ev >= 5 && acc >= 60){ score += 18; reason.push('📊 Đúng '+acc+'%'); }
-    else if(ev >= 3 && acc >= 55){ score += 10; reason.push('📊 Đúng '+acc+'%'); }
-    if(conf >= 80){ score += 12; reason.push('⭐ Tin cậy '+conf+'%'); }
-    else if(conf >= 70){ score += 6; reason.push('⭐ Tin cậy '+conf+'%'); }
-    if(ev === 0) score -= 10;
-    if(ev >= 5 && acc < 45){ score -= 20; reason.push('⚠️ Tỷ lệ '+acc+'%'); }
-    return { score, reason: reason.slice(0,2).join(' • ') || '📊 Điểm tổng hợp' };
-  }
-  function renderRecBanner(){
-    const banner = $('recBanner'); if(!banner) return;
-    if(!allTables || !allTables.length){ banner.style.display='none'; recTable=''; return; }
-    let best=null, bestInfo=null;
-    for(const t of allTables){
-      if(!t.seq || !t.seq.length) continue;
-      const info = computeRecScore(t);
-      if(!bestInfo || info.score > bestInfo.score){ best=t; bestInfo=info; }
-    }
-    if(!best){ banner.style.display='none'; recTable=''; return; }
-    recTable = best.table; banner.style.display='block';
-    const np = best.next_prediction || { du_doan:'PLAYER', code:'P', conf:50, lot_hoa:false };
-    const strongHedge = isHedgeShown(np);
-    const tieProb = getTieProb(np);
-    $('recTableName').textContent = '⚡ BÀN '+String(best.table).toUpperCase();
-    $('recScoreTag').textContent = '⭐ '+Math.round(bestInfo.score)+'Đ';
-    $('recReason').textContent = bestInfo.reason;
-    let statsHtml = '<span class="bubble '+np.code+'">'+esc(np.du_doan)+' '+np.conf+'%</span>';
-    if(strongHedge) statsHtml += '<span class="bubble hedge">🟢 LÓT HÒA '+tieProb+'%</span>';
-    statsHtml += '<span class="rec-stat">📊 '+(best.evaluated ? best.accuracy+'%' : '--%')+'</span>';
-    $('recStats').innerHTML = statsHtml;
-  }
-  window.recOpenDetail = function(){ if(recTable) openDetail(recTable); };
-  window.recOpenPiP = function(){ if(recTable) openPiP(recTable); };
-
-  // ============ ROAD GRID RENDER ============
-  function renderRoadHTML(seq, serverGrid){
-    const rows=6, cols=28;
-    let m=null;
-    if(Array.isArray(serverGrid) && serverGrid.length === rows) m=serverGrid;
-    else {
-      m = Array.from({length:rows}, ()=>Array(cols).fill(null));
-      const tail = (seq||[]).slice(-60);
-      let c=0, r=0;
-      for(const ch of tail){
-        if(!ch) continue;
-        m[r][c]=ch; r++;
-        if(r>=rows){ r=0; c++; if(c>=cols) break; }
-      }
-    }
-    let html='';
-    for(let c=0;c<cols;c++){
-      for(let r=0;r<rows;r++){
-        const ch = m[r] && m[r][c];
-        const safeCh = (ch === 'B' || ch === 'P' || ch === 'T') ? ch : '';
-        html += safeCh ? '<div class="br-cell"><span class="bead-ring '+safeCh+'">'+(safeCh==='T'?'H':safeCh)+'</span></div>' : '<div class="br-cell"></div>';
-      }
-    }
-    return html;
-  }
-  function renderMiniHistory(tableName, serverHands){
-    const saved = loadSavedHistory()[String(tableName||'').toUpperCase()] || [];
-    const src = (serverHands && serverHands.length) ? serverHands : saved;
-    const list = src.slice(0,8);
-    if(!list.length) return '';
-    let html='<div class="mini-hist">';
-    for(const h of list){
-      if(!h) continue;
-      const side = (h.du_doan_code==='B'||h.du_doan==='BANKER')?'B':'P';
-      const cls = h.dung===true?'win':(h.dung===false?'lose':'tie');
-      const mark = h.dung===true?'✓':(h.dung===false?'✕':'H');
-      html += '<span class="mini-pill '+cls+'">#'+Number(h.van||0)+' '+side+' '+mark+'</span>';
-    }
-    html += '</div>';
-    return html;
-  }
-
-  // ============ GRID ============
-  function renderGrid(){
-    if(!allTables || !allTables.length){
-      $('cardsGrid').innerHTML='<div style="grid-column:1/-1;text-align:center;padding:40px;color:var(--text-4);font-weight:700">⏳ Đang tải dữ liệu...</div>';
-      $('tableCountText').textContent='📊 0 bàn hoạt động';
+      $('gateStatus').textContent = '❌ '+((data&&data.error) ? data.error : ('Lỗi '+res.status));
       return;
     }
-    const q = ($('searchInput').value||'').trim().toUpperCase();
-    const list = allTables.filter(t =>
-      t && t.seq && t.seq.length &&
-      matchFilter(t.table) &&
-      (activeFilter!=='STRONG' || isHedgeShown(t.next_prediction)) &&
-      (!q || String(t.table).toUpperCase().includes(q))
-    ).sort((a,b)=>(b.rankScore||b.accuracy||0)-(a.rankScore||a.accuracy||0));
-
-    $('tableCountText').textContent = '📊 '+list.length+' bàn hoạt động';
-    $('cardsGrid').innerHTML = list.map(t => {
-      const tot = Math.max(1, (t.evaluated||0)+(t.tiesLogged||0));
-      const winPct = Math.round((t.correct||0)/tot*100);
-      const losePct = Math.round((t.wrong||0)/tot*100);
-      const np = t.next_prediction || { du_doan:'PLAYER', code:'P', conf:50, lot_hoa:false };
-      const isRec = t.table === recTable;
-      const strongHedge = isHedgeShown(np);
-      const tieProb = getTieProb(np);
-      const nameExtra = isRec ? '<span class="card-rec-badge">⭐ KHUYẾN NGHỊ</span>' : '';
-      const accIcon = t.evaluated ? (t.accuracy >= 60 ? '🔥' : t.accuracy >= 50 ? '✨' : '📉') : '⏳';
-      const safeTable = esc(t.table);
-      const safeCode = (np.code === 'B' || np.code === 'P') ? np.code : 'P';
-      const safeDudoan = esc(np.du_doan);
-      return '<article class="t-card'+(isRec?' is-rec':'')+'">'
-        + '<div class="t-card-head">'
-        + '<div class="t-name">⚡ Bàn '+safeTable.toUpperCase()+nameExtra+'</div>'
-        + '<div class="live-tag'+(t.isFallback?' paused':'')+'">'+(t.isFallback?'⏸️ Tạm':'📡 LIVE')+'</div>'
-        + '</div>'
-        + '<div class="road-area">'
-        + '<div class="road-scroll"><div class="big-road">'+renderRoadHTML(t.seq, t.roadGrid)+'</div></div>'
-        + '<div class="road-legend"><span>🔵 P:'+(t.countP||0)+' 🔷 B:'+(t.countB||0)+' 🟠 H:'+(t.ties||0)+'</span><span>📊 Ván #'+(t.seq?t.seq.length:0)+'</span></div>'
-        + '</div>'
-        + '<div class="stats-area">'
-        + '<div class="acc-big"><strong>'+accIcon+' '+(t.evaluated ? t.accuracy+'%' : '--%')+'</strong><small>Tỷ lệ đúng</small></div>'
-        + '<div class="bars-col">'
-        + '<div class="bar-row"><span>✅ Thắng</span><div class="bar-track"><div class="bar-fill win" style="width:'+winPct+'%"></div></div><span>'+(t.correct||0)+'</span></div>'
-        + '<div class="bar-row"><span>❌ Thua</span><div class="bar-track"><div class="bar-fill lose" style="width:'+losePct+'%"></div></div><span>'+(t.wrong||0)+'</span></div>'
-        + '<div class="card-subfoot">'
-        + '<span>📊 '+(t.evaluated||0)+' phiên đối soát</span>'
-        + '<div class="pred-stack">'
-        + '<span class="bubble '+safeCode+'">'+safeDudoan+' '+np.conf+'%</span>'
-        + (strongHedge ? '<div class="hedge-line">🟢 Lót Hòa: <span class="pct">'+tieProb+'%</span></div>' : '')
-        + '</div>'
-        + renderMiniHistory(t.table, t.hands)
-        + '</div>'
-        + '</div>'
-        + '</div>'
-        + '<div class="card-footer-btns">'
-        + '<button class="btn-enter" onclick="openDetail(\''+safeTable+'\')">🎯 Vào bàn</button>'
-        + '<button class="btn-pip-card" onclick="openPiP(\''+safeTable+'\')">📺 PiP</button>'
-        + '</div>'
-        + '</article>';
-    }).join('');
-  }
-  window.setFilter = function(f, btn){
-    activeFilter=f;
-    document.querySelectorAll('.pill-btn').forEach(b=>b.classList.remove('active'));
-    if(btn) btn.classList.add('active');
-    renderGrid();
-  };
-  function matchFilter(name){
-    const up = String(name||'').toUpperCase();
-    if(activeFilter==='ALL'||activeFilter==='STRONG') return true;
-    if(activeFilter==='NUM') return /^\d+$/.test(up);
-    if(activeFilter==='C1'){ const m = up.match(/^C0?(\d+)$/); return m && +m[1]>=1 && +m[1]<=10; }
-    if(activeFilter==='C2'){ const m = up.match(/^C0?(\d+)$/); return m && +m[1]>=11 && +m[1]<=22; }
-    return true;
-  }
-
-  // ============ LOAD TABLES ============
-  window.loadAllTables = async function(force){
-    if(isPolling) return;
-    if(!sessionToken){ $('sysText').textContent='🔒 Chưa đăng nhập'; return; }
-    isPolling = true;
-    try{
-      const q = force ? ('?force=1&_t='+Date.now()) : ('?_t='+Date.now());
-      const [ddRes, tkRes] = await Promise.all([
-        fetch(_ep('d')+q, { headers: apiHeaders(), cache:'no-store' }),
-        fetch(_ep('s')+q, { headers: apiHeaders(), cache:'no-store' })
-      ]);
-      if(ddRes.status===401 || tkRes.status===401){
-        logoutKey();
-        $('gateStatus').className='gate-status err';
-        $('gateStatus').textContent='⚠️ Phiên hết hạn hoặc thiết bị không khớp';
-        return;
-      }
-      const ddRaw = await ddRes.json();
-      const tkRaw = await tkRes.json();
-      const dd = await unpackFrame(ddRaw);
-      const tk = await unpackFrame(tkRaw);
-      if(!dd || !dd.success){ $('sysText').textContent='⚠️ Lỗi data'; return; }
-
-      const map = {};
-      (tk&&tk.data?tk.data:[]).forEach(s => { if(s && s.table) map[String(s.table).toUpperCase()] = s; });
-
-      allTables = (dd.data||[]).map(item => {
-        const tKey = String(item.table||'').toUpperCase();
-        const st = map[tKey] || {};
-        const seq = String(item.result||'').split('').filter(c=>'BPT'.includes(c));
-        const hands = (st.hands||[]).filter(h=>h && h.ket_qua && h.ket_qua !== 'CHỜ').slice(0, 120);
-        const code = item.du_doan==='BANKER'?'B':'P';
-        const nextPred = st.next_prediction || {
-          du_doan: item.du_doan, code, conf: item.confidence,
-          lot_hoa: !!item.lot_hoa, tie_prob: item.tie_prob, tie_alert: item.tie_alert
-        };
-        if(hands.length) saveConfirmedHistory(item.table, hands);
-        let correct=0, wrong=0, tiesLogged=0;
-        hands.forEach(h => {
-          if(h.dung===true) correct++;
-          else if(h.dung===false) wrong++;
-          else tiesLogged++;
-        });
-        return {
-          table:item.table, round:item.round||seq.length, isFallback:!!item.isFallback, seq,
-          roadGrid: st.roadGrid||item.roadGrid||null,
-          rankScore: Number((st.rankScore!=null?st.rankScore:item.rankScore)||st.accuracy||0),
-          hands,
-          countP: seq.filter(c=>c==='P').length,
-          countB: seq.filter(c=>c==='B').length,
-          ties: seq.filter(c=>c==='T').length,
-          correct, wrong, tiesLogged,
-          evaluated: correct+wrong,
-          accuracy: st.accuracy||0,
-          next_prediction: nextPred
-        };
-      });
-
-      if(!pipTable && allTables.length){
-        const sorted = allTables.slice().sort((a,b)=>(b.rankScore||b.accuracy||0)-(a.rankScore||a.accuracy||0));
-        pipTable = sorted[0].table;
-      }
-      $('sysText').textContent='📡 Live';
-      renderRecBanner();
-      renderGrid();
-      syncPiP();
-      if(detailTable && $('detailModal').classList.contains('open')) renderDetailModal(detailTable);
-    }catch(e){ $('sysText').textContent='⚠️ Lỗi tải'; }
-    finally { isPolling = false; }
-  };
-
-  // ============ PiP ============
-  function syncPiP(){
-    if(!allTables || !allTables.length){
-      $('pipPredBox').textContent='--';
-      $('pipPredBox').className='pip-pred-box P';
-      $('pipTblTitle').textContent='⚡ -- • #--';
-      $('pipRoundText').textContent='⏳ Chưa có dữ liệu';
+    if(!data.token){
+      $('gateStatus').className='gate-status err';
+      $('gateStatus').textContent='❌ Server không trả token';
       return;
     }
-    const t = allTables.find(x=>x.table===pipTable) || allTables[0];
-    if(!t) return;
-    pipTable = t.table;
-    $('pipTableSelect').innerHTML = allTables.map(x =>
-      '<option value="'+esc(x.table)+'"'+(x.table===t.table?' selected':'')+'>⚡ Bàn '+esc(x.table)+'</option>'
-    ).join('');
-    const nextRound = Number(t.round||(t.seq?t.seq.length:0)||0)+1;
+    sessionToken = data.token;
+    sessionStorage.setItem('bcr_tok', sessionToken);
+    const dur = data.forever ? '♾️ Vĩnh viễn' : ('⏰ '+(data.durationDays||0)+' ngày');
+    $('gateMetaText').innerHTML = '✅ Key hợp lệ<br>🌐 Tên miền: '+(data.domain||'*')+'<br>'+dur+'<br>💻 Max thiết bị: '+data.maxDevices;
+    $('gateUnlockedBox').classList.add('on');
+    $('gateStatus').className='gate-status ok';
+    $('gateStatus').textContent='🎉 Kích hoạt thành công!';
+  }catch(e){
+    $('gateStatus').className='gate-status err';
+    $('gateStatus').textContent='❌ Lỗi kết nối: '+(e.message||'không rõ');
+  }
+}
+function logoutKey(){
+  try{ sessionStorage.removeItem('bcr_tok'); }catch(_){}
+  sessionToken=''; detailTable=''; recTable=''; pipTable=''; allTables=[];
+  if(pollTimer){ clearInterval(pollTimer); pollTimer=null; }
+  $('mainAppWrap').classList.remove('unlocked');
+  $('keyGate').style.display='flex';
+  $('gateUnlockedBox').classList.remove('on');
+  $('gateStatus').className='gate-status';
+  $('gateStatus').textContent='👋 Đã thoát phiên.';
+  $('gateKeyInput').value='';
+}
+
+function computeRecScore(t){
+  const np = t.next_prediction || { conf:50, lot_hoa:false, du_doan:'PLAYER', code:'P' };
+  const conf = Number(np.conf)||0;
+  const ev = Number(t.evaluated)||0;
+  const acc = Number(t.accuracy)||0;
+  let score = conf; let reason = [];
+  const strongHedge = isHedgeShown(np);
+  if(strongHedge){ score += 25; reason.push('🔥 Lót Hòa'); }
+  if(ev >= 5 && acc >= 60){ score += 18; reason.push('📊 Đúng '+acc+'%'); }
+  else if(ev >= 3 && acc >= 55){ score += 10; reason.push('📊 Đúng '+acc+'%'); }
+  if(conf >= 80){ score += 12; reason.push('⭐ Tin cậy '+conf+'%'); }
+  else if(conf >= 70){ score += 6; reason.push('⭐ Tin cậy '+conf+'%'); }
+  if(ev === 0) score -= 10;
+  if(ev >= 5 && acc < 45){ score -= 20; reason.push('⚠️ Tỷ lệ '+acc+'%'); }
+  return { score, reason: reason.slice(0,2).join(' • ') || '📊 Điểm tổng hợp' };
+}
+function renderRecBanner(){
+  const banner = $('recBanner'); if(!banner) return;
+  if(!allTables || !allTables.length){ banner.style.display='none'; recTable=''; return; }
+  let best=null, bestInfo=null;
+  for(const t of allTables){
+    if(!t.seq || !t.seq.length) continue;
+    const info = computeRecScore(t);
+    if(!bestInfo || info.score > bestInfo.score){ best=t; bestInfo=info; }
+  }
+  if(!best){ banner.style.display='none'; recTable=''; return; }
+  recTable = best.table; banner.style.display='block';
+  const np = best.next_prediction || { du_doan:'PLAYER', code:'P', conf:50, lot_hoa:false };
+  const strongHedge = isHedgeShown(np);
+  const tieProb = getTieProb(np);
+  $('recTableName').textContent = '⚡ BÀN '+String(best.table).toUpperCase();
+  $('recScoreTag').textContent = '⭐ '+Math.round(bestInfo.score)+'Đ';
+  $('recReason').textContent = bestInfo.reason;
+  let statsHtml = '<span class="bubble '+np.code+'">'+np.du_doan+' '+np.conf+'%</span>';
+  if(strongHedge) statsHtml += '<span class="bubble hedge">🟢 LÓT HÒA '+tieProb+'%</span>';
+  statsHtml += '<span class="rec-stat">📊 '+(best.evaluated ? best.accuracy+'%' : '--%')+'</span>';
+  $('recStats').innerHTML = statsHtml;
+}
+function recOpenDetail(){ if(recTable) openDetail(recTable); }
+function recOpenPiP(){ if(recTable) openPiP(recTable); }
+
+function loadSavedHistory(){ try{ return JSON.parse(localStorage.getItem(HIST_STORAGE_KEY)||'{}'); }catch(_){ return {}; } }
+function historyKey(h){ return String(h.shoeId||'S0')+':'+Number(h.van||0); }
+function saveConfirmedHistory(tableName, hands){
+  try{
+    const store = loadSavedHistory();
+    const key = String(tableName||'').toUpperCase();
+    const prev = Array.isArray(store[key]) ? store[key] : [];
+    const byKey = new Map();
+    for(const h of prev){ if(h && h.ket_qua && h.ket_qua !== 'CHỜ') byKey.set(historyKey(h), h); }
+    for(const h of (hands||[])){
+      if(!h || !h.ket_qua || h.ket_qua === 'CHỜ') continue;
+      byKey.set(historyKey(h), Object.assign({}, byKey.get(historyKey(h))||{}, h));
+    }
+    store[key] = Array.from(byKey.values()).sort((a,b)=>Number(b.van||0)-Number(a.van||0)).slice(0,120);
+    localStorage.setItem(HIST_STORAGE_KEY, JSON.stringify(store));
+  }catch(_){}
+}
+
+function renderRoadHTML(seq, serverGrid){
+  const rows=6, cols=28;
+  let m=null;
+  if(Array.isArray(serverGrid) && serverGrid.length === rows) m=serverGrid;
+  else {
+    m = Array.from({length:rows}, ()=>Array(cols).fill(null));
+    const tail = (seq||[]).slice(-60);
+    let c=0, r=0;
+    for(const ch of tail){
+      if(!ch) continue;
+      m[r][c]=ch; r++;
+      if(r>=rows){ r=0; c++; if(c>=cols) break; }
+    }
+  }
+  let html='';
+  for(let c=0;c<cols;c++){
+    for(let r=0;r<rows;r++){
+      const ch = m[r] && m[r][c];
+      html += ch ? '<div class="br-cell"><span class="bead-ring '+ch+'">'+(ch==='T'?'H':ch)+'</span></div>' : '<div class="br-cell"></div>';
+    }
+  }
+  return html;
+}
+function renderMiniHistory(tableName, serverHands){
+  const saved = loadSavedHistory()[String(tableName||'').toUpperCase()] || [];
+  const src = (serverHands && serverHands.length) ? serverHands : saved;
+  const list = src.slice(0,8);
+  if(!list.length) return '';
+  let html='<div class="mini-hist">';
+  for(const h of list){
+    if(!h) continue;
+    const side = (h.du_doan_code==='B'||h.du_doan==='BANKER')?'B':'P';
+    const cls = h.dung===true?'win':(h.dung===false?'lose':'tie');
+    const mark = h.dung===true?'✓':(h.dung===false?'✕':'H');
+    html += '<span class="mini-pill '+cls+'">#'+h.van+' '+side+' '+mark+'</span>';
+  }
+  html += '</div>';
+  return html;
+}
+
+function renderGrid(){
+  if(!allTables || !allTables.length){
+    $('cardsGrid').innerHTML='<div style="grid-column:1/-1;text-align:center;padding:40px;color:var(--text-4);font-weight:700">⏳ Đang tải dữ liệu...</div>';
+    $('tableCountText').textContent='📊 0 bàn hoạt động';
+    return;
+  }
+  const q = ($('searchInput').value||'').trim().toUpperCase();
+  const list = allTables.filter(t =>
+    t && t.seq && t.seq.length &&
+    matchFilter(t.table) &&
+    (activeFilter!=='STRONG' || isHedgeShown(t.next_prediction)) &&
+    (!q || String(t.table).toUpperCase().includes(q))
+  ).sort((a,b)=>(b.rankScore||b.accuracy||0)-(a.rankScore||a.accuracy||0));
+
+  $('tableCountText').textContent = '📊 '+list.length+' bàn hoạt động';
+  $('cardsGrid').innerHTML = list.map(t => {
+    const tot = Math.max(1, (t.evaluated||0)+(t.tiesLogged||0));
+    const winPct = Math.round((t.correct||0)/tot*100);
+    const losePct = Math.round((t.wrong||0)/tot*100);
     const np = t.next_prediction || { du_doan:'PLAYER', code:'P', conf:50, lot_hoa:false };
+    const isRec = t.table === recTable;
+    const strongHedge = isHedgeShown(np);
     const tieProb = getTieProb(np);
-    $('pipTblTitle').textContent = '⚡ '+String(t.table).toUpperCase()+' • #'+nextRound;
-    $('pipRoundText').textContent = '🎯 Phiên #'+nextRound+' • '+np.conf+'% • '+(t.evaluated ? t.accuracy+'%' : '--%');
-    const box = $('pipPredBox');
-    box.className = 'pip-pred-box '+(np.code==='B'?'B':'P');
-    box.textContent = np.du_doan;
-    const hb = $('pipHedgeBubble');
-    if(isHedgeShown(np)){
-      hb.classList.add('show');
-      hb.textContent = '🟢 LÓT HÒA '+tieProb+'%';
-    } else {
-      hb.classList.remove('show');
+    const nameExtra = isRec ? '<span class="card-rec-badge">⭐ KHUYẾN NGHỊ</span>' : '';
+    const accIcon = t.evaluated ? (t.accuracy >= 60 ? '🔥' : t.accuracy >= 50 ? '✨' : '📉') : '⏳';
+    return '<article class="t-card'+(isRec?' is-rec':'')+'">'
+      + '<div class="t-card-head">'
+      + '<div class="t-name">⚡ Bàn '+String(t.table).toUpperCase()+nameExtra+'</div>'
+      + '<div class="live-tag'+(t.isFallback?' paused':'')+'">'+(t.isFallback?'⏸️ Tạm':'📡 LIVE')+'</div>'
+      + '</div>'
+      + '<div class="road-area">'
+      + '<div class="road-scroll"><div class="big-road">'+renderRoadHTML(t.seq, t.roadGrid)+'</div></div>'
+      + '<div class="road-legend"><span>🔵 P:'+(t.countP||0)+' 🔷 B:'+(t.countB||0)+' 🟠 H:'+(t.ties||0)+'</span><span>📊 Ván #'+(t.seq?t.seq.length:0)+'</span></div>'
+      + '</div>'
+      + '<div class="stats-area">'
+      + '<div class="acc-big"><strong>'+accIcon+' '+(t.evaluated ? t.accuracy+'%' : '--%')+'</strong><small>Tỷ lệ đúng</small></div>'
+      + '<div class="bars-col">'
+      + '<div class="bar-row"><span>✅ Thắng</span><div class="bar-track"><div class="bar-fill win" style="width:'+winPct+'%"></div></div><span>'+(t.correct||0)+'</span></div>'
+      + '<div class="bar-row"><span>❌ Thua</span><div class="bar-track"><div class="bar-fill lose" style="width:'+losePct+'%"></div></div><span>'+(t.wrong||0)+'</span></div>'
+      + '<div class="card-subfoot">'
+      + '<span>📊 '+(t.evaluated||0)+' phiên đối soát</span>'
+      + '<div class="pred-stack">'
+      + '<span class="bubble '+np.code+'">'+np.du_doan+' '+np.conf+'%</span>'
+      + (strongHedge ? '<div class="hedge-line">🟢 Lót Hòa: <span class="pct">'+tieProb+'%</span></div>' : '')
+      + '</div>'
+      + renderMiniHistory(t.table, t.hands)
+      + '</div>'
+      + '</div>'
+      + '</div>'
+      + '<div class="card-footer-btns">'
+      + '<button class="btn-enter" onclick="openDetail(\''+t.table+'\')">🎯 Vào bàn</button>'
+      + '<button class="btn-pip-card" onclick="openPiP(\''+t.table+'\')">📺 PiP</button>'
+      + '</div>'
+      + '</article>';
+  }).join('');
+}
+function setFilter(f, btn){
+  activeFilter=f;
+  document.querySelectorAll('.pill-btn').forEach(b=>b.classList.remove('active'));
+  if(btn) btn.classList.add('active');
+  renderGrid();
+}
+function matchFilter(name){
+  const up = String(name||'').toUpperCase();
+  if(activeFilter==='ALL'||activeFilter==='STRONG') return true;
+  if(activeFilter==='NUM') return /^\d+$/.test(up);
+  if(activeFilter==='C1'){ const m = up.match(/^C0?(\d+)$/); return m && +m[1]>=1 && +m[1]<=10; }
+  if(activeFilter==='C2'){ const m = up.match(/^C0?(\d+)$/); return m && +m[1]>=11 && +m[1]<=22; }
+  return true;
+}
+
+async function loadAllTables(force){
+  if(isPolling) return;
+  if(!sessionToken){ $('sysText').textContent='🔒 Chưa đăng nhập'; return; }
+  isPolling = true;
+  try{
+    const q = force ? ('?force=1&_t='+Date.now()) : ('?_t='+Date.now());
+    const [ddRes, tkRes] = await Promise.all([
+      fetch(EP_FEED+q, { headers: apiHeaders(), cache:'no-store' }),
+      fetch(EP_METRICS+q, { headers: apiHeaders(), cache:'no-store' })
+    ]);
+    if(ddRes.status===401 || tkRes.status===401){
+      logoutKey();
+      $('gateStatus').className='gate-status err';
+      $('gateStatus').textContent='⚠️ Phiên hết hạn';
+      return;
     }
-  }
-  window.openPiP = function(tbl){
-    if(tbl) pipTable = tbl;
-    else if(!pipTable && allTables.length){
+    const ddRaw = await ddRes.json();
+    const tkRaw = await tkRes.json();
+    const dd = await unpackFrame(ddRaw);
+    const tk = await unpackFrame(tkRaw);
+    if(!dd || !dd.success){ $('sysText').textContent='⚠️ Lỗi data'; return; }
+
+    const map = {};
+    (tk&&tk.data?tk.data:[]).forEach(s => { if(s && s.table) map[String(s.table).toUpperCase()] = s; });
+
+    allTables = (dd.data||[]).map(item => {
+      const tKey = String(item.table||'').toUpperCase();
+      const st = map[tKey] || {};
+      const seq = String(item.result||'').split('').filter(c=>'BPT'.includes(c));
+      const hands = (st.hands||[]).filter(h=>h && h.ket_qua && h.ket_qua !== 'CHỜ').slice(0, 120);
+      const code = item.du_doan==='BANKER'?'B':'P';
+      const nextPred = st.next_prediction || {
+        du_doan: item.du_doan, code, conf: item.confidence,
+        lot_hoa: !!item.lot_hoa, tie_prob: item.tie_prob, tie_alert: item.tie_alert
+      };
+      if(hands.length) saveConfirmedHistory(item.table, hands);
+      let correct=0, wrong=0, tiesLogged=0;
+      hands.forEach(h => {
+        if(h.dung===true) correct++;
+        else if(h.dung===false) wrong++;
+        else tiesLogged++;
+      });
+      return {
+        table:item.table, round:item.round||seq.length, isFallback:!!item.isFallback, seq,
+        roadGrid: st.roadGrid||item.roadGrid||null,
+        rankScore: Number((st.rankScore!=null?st.rankScore:item.rankScore)||st.accuracy||0),
+        hands,
+        countP: seq.filter(c=>c==='P').length,
+        countB: seq.filter(c=>c==='B').length,
+        ties: seq.filter(c=>c==='T').length,
+        correct, wrong, tiesLogged,
+        evaluated: correct+wrong,
+        accuracy: st.accuracy||0,
+        next_prediction: nextPred
+      };
+    });
+
+    if(!pipTable && allTables.length){
       const sorted = allTables.slice().sort((a,b)=>(b.rankScore||b.accuracy||0)-(a.rankScore||a.accuracy||0));
       pipTable = sorted[0].table;
     }
-    $('pipFloatWidget').classList.add('show');
+    $('sysText').textContent='📡 Live';
+    renderRecBanner();
+    renderGrid();
     syncPiP();
-  };
-  window.switchPiP = function(v){ pipTable = v; syncPiP(); };
+    if(detailTable && $('detailModal').classList.contains('open')) renderDetailModal(detailTable);
+  }catch(e){ $('sysText').textContent='⚠️ Lỗi tải'; }
+  finally { isPolling = false; }
+}
 
-  let pipVideo = null;
-  let pipCanvasTimer = null;
-  function drawPiPCanvas(ctx, canvas, t, nextRound, np, tieProb, hedge){
-    const W = canvas.width, H = canvas.height;
-    ctx.fillStyle = '#F4F8FF'; ctx.fillRect(0,0,W,H);
-    ctx.fillStyle = '#FFFFFF'; ctx.fillRect(8,8,W-16,H-16);
-    ctx.strokeStyle = '#DBEAFE'; ctx.lineWidth = 2; ctx.strokeRect(8,8,W-16,H-16);
-    ctx.fillStyle = '#2563EB'; ctx.fillRect(8,8,W-16,6);
-    ctx.fillStyle = '#172554'; ctx.font = '900 18px "Be Vietnam Pro",system-ui';
-    ctx.fillText('⚡ BÀN '+String(t.table).toUpperCase()+' #'+nextRound, 20, 44);
-    ctx.fillStyle = '#6B7A99'; ctx.font = '700 13px "Be Vietnam Pro",system-ui';
-    ctx.fillText(np.conf+'% tin cậy', 20, 66);
-    const grad = ctx.createLinearGradient(0, 82, 0, 148);
-    if(np.code==='B'){ grad.addColorStop(0,'#2563EB'); grad.addColorStop(1,'#1D4ED8'); }
-    else { grad.addColorStop(0,'#0EA5E9'); grad.addColorStop(1,'#0284C7'); }
-    ctx.fillStyle = grad;
-    ctx.fillRect(20, 82, W-40, 66);
-    ctx.fillStyle = '#FFFFFF'; ctx.font = '900 34px "Be Vietnam Pro",system-ui';
-    ctx.fillText(np.du_doan, 130, 126);
-    if(hedge){
-      const hg = ctx.createLinearGradient(0, 158, 0, 190);
-      hg.addColorStop(0,'#10B981'); hg.addColorStop(1,'#059669');
-      ctx.fillStyle = hg;
-      ctx.fillRect(60, 158, W-120, 32);
-      ctx.fillStyle = '#FFFFFF'; ctx.font = '900 15px "Be Vietnam Pro",system-ui';
-      ctx.fillText('🟢 LÓT HÒA '+tieProb+'%', 130, 179);
-    }
+function syncPiP(){
+  if(!allTables || !allTables.length){
+    $('pipPredBox').textContent='--';
+    $('pipPredBox').className='pip-pred-box P';
+    $('pipTblTitle').textContent='⚡ -- • #--';
+    $('pipRoundText').textContent='⏳ Chưa có dữ liệu';
+    return;
   }
-  window.openCanvasPiP = async function(){
-    try{
-      const t = allTables.find(x=>x.table===pipTable) || allTables[0];
-      if(!t){ $('pipFloatWidget').classList.add('show'); return; }
-      const nextRound = Number(t.round||(t.seq?t.seq.length:0)||0)+1;
-      const np = t.next_prediction || { du_doan:'PLAYER', code:'P', conf:50, lot_hoa:false };
-      const tieProb = getTieProb(np);
-      const hedge = isHedgeShown(np);
-
-      const canvas = document.createElement('canvas');
-      canvas.width = 400; canvas.height = 220;
-      const ctx = canvas.getContext('2d');
-      drawPiPCanvas(ctx, canvas, t, nextRound, np, tieProb, hedge);
-
-      const stream = canvas.captureStream(2);
-      if(pipVideo){ try{ pipVideo.pause(); }catch(_){} pipVideo.srcObject = null; }
-      if(pipCanvasTimer){ clearInterval(pipCanvasTimer); pipCanvasTimer = null; }
-      pipVideo = document.createElement('video');
-      pipVideo.srcObject = stream;
-      pipVideo.muted = true; pipVideo.playsInline = true;
-      pipVideo.setAttribute('playsinline','');
-      await pipVideo.play().catch(()=>{});
-
-      pipCanvasTimer = setInterval(() => {
-        const tt = allTables.find(x=>x.table===pipTable) || t;
-        const r = Number(tt.round||(tt.seq?tt.seq.length:0)||0)+1;
-        const n2 = tt.next_prediction || np;
-        drawPiPCanvas(ctx, canvas, tt, r, n2, getTieProb(n2), isHedgeShown(n2));
-      }, 2000);
-
-      if('documentPictureInPicture' in window){
-        try{
-          const pw = await window.documentPictureInPicture.requestWindow({ width: 420, height: 260 });
-          const wrapper = pw.document.createElement('div');
-          wrapper.style.cssText = 'width:100%;height:100%;background:#F4F8FF;display:flex;align-items:center;justify-content:center;font-family:system-ui';
-          const img = pw.document.createElement('canvas');
-          img.width = 400; img.height = 220;
-          img.style.cssText = 'width:100%;height:auto;max-width:100%';
-          const ictx = img.getContext('2d');
-          wrapper.appendChild(img);
-          pw.document.body.appendChild(wrapper);
-          const drawLoop = setInterval(()=>{
-            const tt = allTables.find(x=>x.table===pipTable) || t;
-            const r = Number(tt.round||(tt.seq?tt.seq.length:0)||0)+1;
-            const n2 = tt.next_prediction || np;
-            drawPiPCanvas(ictx, img, tt, r, n2, getTieProb(n2), isHedgeShown(n2));
-          }, 2000);
-          pw.addEventListener('pagehide', () => clearInterval(drawLoop));
-          return;
-        }catch(_){}
-      }
-      if(document.pictureInPictureEnabled && pipVideo.requestPictureInPicture){
-        try{ await pipVideo.requestPictureInPicture(); return; }catch(_){}
-      }
-      $('pipFloatWidget').classList.add('show');
-    }catch(e){
-      $('pipFloatWidget').classList.add('show');
-    }
-  };
-
-  // ============ DETAIL MODAL ============
-  async function renderDetailModal(tbl){
-    if(!tbl) return;
-    $('modalBody').innerHTML='<div style="text-align:center;padding:24px;font-weight:700;color:var(--text-4)">⏳ Đang tải...</div>';
-    let hands=[], fetchedOk=false;
-    try{
-      const raw = await fetch(_ep('h')+'?table='+encodeURIComponent(tbl)+'&_t='+Date.now(), {
-        headers: apiHeaders(), cache:'no-store'
-      }).then(r=>r.json());
-      const res = await unpackFrame(raw);
-      if(res && res.success){
-        fetchedOk = true;
-        hands = (res.hands||[]).filter(h=>h && h.ket_qua && h.ket_qua !== 'CHỜ').slice(0, 150);
-        if(hands.length) saveConfirmedHistory(tbl, hands);
-      }
-    }catch(_){}
-    if(!fetchedOk){
-      const cached = loadSavedHistory()[String(tbl).toUpperCase()];
-      if(Array.isArray(cached) && cached.length) hands = cached.slice(0, 150);
-    }
-    const rows = hands.map(h => {
-      const predCls = (h.du_doan_code==='B'||h.du_doan==='BANKER')?'B':'P';
-      const resCls = h.dung===true?'win':(h.dung===false?'lose':'tie-result');
-      const resTxt = h.dung===true?'✅ ĐÚNG':(h.dung===false?'❌ SAI':'➖ HÒA');
-      const hedgeTag = h.lot_hoa ? ' <span class="bubble hedge">🟢 LÓT HÒA'+(typeof h.tie_prob==='number' ? ' '+h.tie_prob+'%' : '')+'</span>' : '';
-      return '<tr>'
-        + '<td><b>#'+Number(h.van||0)+'</b></td>'
-        + '<td><span class="bubble '+predCls+'">'+esc(h.du_doan)+' '+h.conf+'%</span>'+hedgeTag+'</td>'
-        + '<td><b>'+esc(h.ket_qua)+'</b></td>'
-        + '<td><span class="bubble '+resCls+'">'+resTxt+'</span></td>'
-        + '</tr>';
-    }).join('');
-    $('modalBody').innerHTML = '<table class="hist-table"><thead><tr><th>🎯 Ván</th><th>📊 Dự đoán</th><th>🎲 Kết quả</th><th>✅ Đối soát</th></tr></thead><tbody>'+(rows || '<tr><td colspan="4" style="text-align:center;color:var(--text-4);padding:30px;font-weight:700">📭 Chưa có phiên đối soát</td></tr>')+'</tbody></table>';
+  const t = allTables.find(x=>x.table===pipTable) || allTables[0];
+  if(!t) return;
+  pipTable = t.table;
+  $('pipTableSelect').innerHTML = allTables.map(x =>
+    '<option value="'+x.table+'"'+(x.table===t.table?' selected':'')+'>⚡ Bàn '+x.table+'</option>'
+  ).join('');
+  const nextRound = Number(t.round||(t.seq?t.seq.length:0)||0)+1;
+  const np = t.next_prediction || { du_doan:'PLAYER', code:'P', conf:50, lot_hoa:false };
+  const tieProb = getTieProb(np);
+  $('pipTblTitle').textContent = '⚡ '+String(t.table).toUpperCase()+' • #'+nextRound;
+  $('pipRoundText').textContent = '🎯 Phiên #'+nextRound+' • '+np.conf+'% • '+(t.evaluated ? t.accuracy+'%' : '--%');
+  const box = $('pipPredBox');
+  box.className = 'pip-pred-box '+(np.code==='B'?'B':'P');
+  box.textContent = np.du_doan;
+  const hb = $('pipHedgeBubble');
+  if(isHedgeShown(np)){
+    hb.classList.add('show');
+    hb.textContent = '🟢 LÓT HÒA '+tieProb+'%';
+  } else {
+    hb.classList.remove('show');
   }
-  window.openDetail = async function(tbl){
-    if(!tbl) return;
-    detailTable = tbl;
-    $('modalTitle').textContent = '📊 Lịch sử · Bàn '+String(tbl).toUpperCase();
-    $('detailModal').classList.add('open');
-    await renderDetailModal(tbl);
-  };
-  window.closeModal = function(){ detailTable=''; $('detailModal').classList.remove('open'); };
+}
+function openPiP(tbl){
+  if(tbl) pipTable = tbl;
+  else if(!pipTable && allTables.length){
+    const sorted = allTables.slice().sort((a,b)=>(b.rankScore||b.accuracy||0)-(a.rankScore||a.accuracy||0));
+    pipTable = sorted[0].table;
+  }
+  $('pipFloatWidget').classList.add('show');
+  syncPiP();
+}
+function switchPiP(v){ pipTable = v; syncPiP(); }
 
-  // PiP drag
-  (function enablePiPDrag(){
-    const box = $('pipFloatWidget'), handle = $('pipDragHandle');
-    if(!box || !handle) return;
-    let dragging=false, startX=0, startY=0, origLeft=0, origTop=0;
-    handle.addEventListener('pointerdown', e => {
-      if(e.target.tagName==='BUTTON') return;
-      dragging=true;
-      try{ handle.setPointerCapture(e.pointerId); }catch(_){}
-      const rect = box.getBoundingClientRect();
-      origLeft=rect.left; origTop=rect.top; startX=e.clientX; startY=e.clientY;
-      box.style.bottom='auto'; box.style.left=origLeft+'px'; box.style.top=origTop+'px';
-    });
-    handle.addEventListener('pointermove', e => {
-      if(!dragging) return;
-      const maxX = window.innerWidth - box.offsetWidth - 8;
-      const maxY = window.innerHeight - box.offsetHeight - 8;
-      box.style.left = Math.max(8, Math.min(maxX, origLeft + (e.clientX-startX))) + 'px';
-      box.style.top = Math.max(8, Math.min(maxY, origTop + (e.clientY-startY))) + 'px';
-    });
-    handle.addEventListener('pointerup', ()=>{ dragging=false; });
-    handle.addEventListener('pointercancel', ()=>{ dragging=false; });
-  })();
+let pipVideo = null;
+let pipCanvasTimer = null;
+function drawPiPCanvas(ctx, canvas, t, nextRound, np, tieProb, hedge){
+  const W = canvas.width, H = canvas.height;
+  ctx.fillStyle = '#F4F8FF'; ctx.fillRect(0,0,W,H);
+  ctx.fillStyle = '#FFFFFF'; ctx.fillRect(8,8,W-16,H-16);
+  ctx.strokeStyle = '#DBEAFE'; ctx.lineWidth = 2; ctx.strokeRect(8,8,W-16,H-16);
+  ctx.fillStyle = '#2563EB'; ctx.fillRect(8,8,W-16,6);
+  ctx.fillStyle = '#172554'; ctx.font = '900 18px "Be Vietnam Pro",system-ui';
+  ctx.fillText('⚡ BÀN '+String(t.table).toUpperCase()+' #'+nextRound, 20, 44);
+  ctx.fillStyle = '#6B7A99'; ctx.font = '700 13px "Be Vietnam Pro",system-ui';
+  ctx.fillText(np.conf+'% tin cậy', 20, 66);
+  const grad = ctx.createLinearGradient(0, 82, 0, 148);
+  if(np.code==='B'){ grad.addColorStop(0,'#2563EB'); grad.addColorStop(1,'#1D4ED8'); }
+  else { grad.addColorStop(0,'#0EA5E9'); grad.addColorStop(1,'#0284C7'); }
+  ctx.fillStyle = grad;
+  ctx.fillRect(20, 82, W-40, 66);
+  ctx.fillStyle = '#FFFFFF'; ctx.font = '900 34px "Be Vietnam Pro",system-ui';
+  ctx.fillText(np.du_doan, 130, 126);
+  if(hedge){
+    const hg = ctx.createLinearGradient(0, 158, 0, 190);
+    hg.addColorStop(0,'#10B981'); hg.addColorStop(1,'#059669');
+    ctx.fillStyle = hg;
+    ctx.fillRect(60, 158, W-120, 32);
+    ctx.fillStyle = '#FFFFFF'; ctx.font = '900 15px "Be Vietnam Pro",system-ui';
+    ctx.fillText('🟢 LÓT HÒA '+tieProb+'%', 130, 179);
+  }
+}
+async function openCanvasPiP(){
+  try{
+    const t = allTables.find(x=>x.table===pipTable) || allTables[0];
+    if(!t){ $('pipFloatWidget').classList.add('show'); return; }
+    const nextRound = Number(t.round||(t.seq?t.seq.length:0)||0)+1;
+    const np = t.next_prediction || { du_doan:'PLAYER', code:'P', conf:50, lot_hoa:false };
+    const tieProb = getTieProb(np);
+    const hedge = isHedgeShown(np);
 
-  // ============ DASHBOARD ============
-  window.enterDashboard = function(){
-    startBgmOnInteraction();
-    if(!sessionToken){
-      $('gateStatus').className='gate-status err';
-      $('gateStatus').textContent='⚠️ Chưa có token';
-      return;
+    const canvas = document.createElement('canvas');
+    canvas.width = 400; canvas.height = 220;
+    const ctx = canvas.getContext('2d');
+    drawPiPCanvas(ctx, canvas, t, nextRound, np, tieProb, hedge);
+
+    const stream = canvas.captureStream(2);
+    if(pipVideo){ try{ pipVideo.pause(); }catch(_){} pipVideo.srcObject = null; }
+    if(pipCanvasTimer){ clearInterval(pipCanvasTimer); pipCanvasTimer = null; }
+    pipVideo = document.createElement('video');
+    pipVideo.srcObject = stream;
+    pipVideo.muted = true; pipVideo.playsInline = true;
+    pipVideo.setAttribute('playsinline','');
+    await pipVideo.play().catch(()=>{});
+
+    pipCanvasTimer = setInterval(() => {
+      const tt = allTables.find(x=>x.table===pipTable) || t;
+      const r = Number(tt.round||(tt.seq?tt.seq.length:0)||0)+1;
+      const n2 = tt.next_prediction || np;
+      drawPiPCanvas(ctx, canvas, tt, r, n2, getTieProb(n2), isHedgeShown(n2));
+    }, 2000);
+
+    if('documentPictureInPicture' in window){
+      try{
+        const pw = await window.documentPictureInPicture.requestWindow({ width: 420, height: 260 });
+        const wrapper = pw.document.createElement('div');
+        wrapper.style.cssText = 'width:100%;height:100%;background:#F4F8FF;display:flex;align-items:center;justify-content:center;font-family:system-ui';
+        const img = pw.document.createElement('canvas');
+        img.width = 400; img.height = 220;
+        img.style.cssText = 'width:100%;height:auto;max-width:100%';
+        const ictx = img.getContext('2d');
+        wrapper.appendChild(img);
+        pw.document.body.appendChild(wrapper);
+        const drawLoop = setInterval(()=>{
+          const tt = allTables.find(x=>x.table===pipTable) || t;
+          const r = Number(tt.round||(tt.seq?tt.seq.length:0)||0)+1;
+          const n2 = tt.next_prediction || np;
+          drawPiPCanvas(ictx, img, tt, r, n2, getTieProb(n2), isHedgeShown(n2));
+        }, 2000);
+        pw.addEventListener('pagehide', () => clearInterval(drawLoop));
+        return;
+      }catch(_){}
     }
-    $('keyGate').classList.add('hidden');
-    $('mainAppWrap').classList.add('unlocked');
+    if(document.pictureInPictureEnabled && pipVideo.requestPictureInPicture){
+      try{ await pipVideo.requestPictureInPicture(); return; }catch(_){}
+    }
+    $('pipFloatWidget').classList.add('show');
+  }catch(e){
+    $('pipFloatWidget').classList.add('show');
+  }
+}
+
+async function renderDetailModal(tbl){
+  if(!tbl) return;
+  $('modalBody').innerHTML='<div style="text-align:center;padding:24px;font-weight:700;color:var(--text-4)">⏳ Đang tải...</div>';
+  let hands=[], fetchedOk=false;
+  try{
+    const raw = await fetch(EP_LEDGER+'?table='+encodeURIComponent(tbl)+'&_t='+Date.now(), {
+      headers: apiHeaders(), cache:'no-store'
+    }).then(r=>r.json());
+    const res = await unpackFrame(raw);
+    if(res && res.success){
+      fetchedOk = true;
+      hands = (res.hands||[]).filter(h=>h && h.ket_qua && h.ket_qua !== 'CHỜ').slice(0, 120);
+      if(hands.length) saveConfirmedHistory(tbl, hands);
+    }
+  }catch(_){}
+  if(!fetchedOk){
+    const cached = loadSavedHistory()[String(tbl).toUpperCase()];
+    if(Array.isArray(cached) && cached.length) hands = cached.slice(0, 120);
+  }
+  const rows = hands.map(h => {
+    const predCls = (h.du_doan_code==='B'||h.du_doan==='BANKER')?'B':'P';
+    const resCls = h.dung===true?'win':(h.dung===false?'lose':'tie-result');
+    const resTxt = h.dung===true?'✅ ĐÚNG':(h.dung===false?'❌ SAI':'➖ HÒA');
+    const hedgeTag = h.lot_hoa ? ' <span class="bubble hedge">🟢 LÓT HÒA'+(typeof h.tie_prob==='number' ? ' '+h.tie_prob+'%' : '')+'</span>' : '';
+    return '<tr>'
+      + '<td><b>#'+h.van+'</b></td>'
+      + '<td><span class="bubble '+predCls+'">'+h.du_doan+' '+h.conf+'%</span>'+hedgeTag+'</td>'
+      + '<td><b>'+h.ket_qua+'</b></td>'
+      + '<td><span class="bubble '+resCls+'">'+resTxt+'</span></td>'
+      + '</tr>';
+  }).join('');
+  $('modalBody').innerHTML = '<table class="hist-table"><thead><tr><th>🎯 Ván</th><th>📊 Dự đoán</th><th>🎲 Kết quả</th><th>✅ Đối soát</th></tr></thead><tbody>'+(rows || '<tr><td colspan="4" style="text-align:center;color:var(--text-4);padding:30px;font-weight:700">📭 Chưa có phiên đối soát</td></tr>')+'</tbody></table>';
+}
+async function openDetail(tbl){
+  if(!tbl) return;
+  detailTable = tbl;
+  $('modalTitle').textContent = '📊 Lịch sử · Bàn '+String(tbl).toUpperCase();
+  $('detailModal').classList.add('open');
+  await renderDetailModal(tbl);
+}
+function closeModal(){ detailTable=''; $('detailModal').classList.remove('open'); }
+
+(function enablePiPDrag(){
+  const box = $('pipFloatWidget'), handle = $('pipDragHandle');
+  if(!box || !handle) return;
+  let dragging=false, startX=0, startY=0, origLeft=0, origTop=0;
+  handle.addEventListener('pointerdown', e => {
+    if(e.target.tagName==='BUTTON') return;
+    dragging=true;
+    try{ handle.setPointerCapture(e.pointerId); }catch(_){}
+    const rect = box.getBoundingClientRect();
+    origLeft=rect.left; origTop=rect.top; startX=e.clientX; startY=e.clientY;
+    box.style.bottom='auto'; box.style.left=origLeft+'px'; box.style.top=origTop+'px';
+  });
+  handle.addEventListener('pointermove', e => {
+    if(!dragging) return;
+    const maxX = window.innerWidth - box.offsetWidth - 8;
+    const maxY = window.innerHeight - box.offsetHeight - 8;
+    box.style.left = Math.max(8, Math.min(maxX, origLeft + (e.clientX-startX))) + 'px';
+    box.style.top = Math.max(8, Math.min(maxY, origTop + (e.clientY-startY))) + 'px';
+  });
+  handle.addEventListener('pointerup', ()=>{ dragging=false; });
+  handle.addEventListener('pointercancel', ()=>{ dragging=false; });
+})();
+
+function enterDashboard(){
+  startBgmOnInteraction();
+  if(!sessionToken){
+    $('gateStatus').className='gate-status err';
+    $('gateStatus').textContent='⚠️ Chưa có token';
+    return;
+  }
+  $('keyGate').classList.add('hidden');
+  $('mainAppWrap').classList.add('unlocked');
+  try{ if('wakeLock' in navigator) navigator.wakeLock.request('screen').then(w=>wakeLock=w).catch(()=>{}); }catch(_){}
+  loadAllTables(true);
+  if(pollTimer) clearInterval(pollTimer);
+  pollTimer = setInterval(()=>loadAllTables(false), 3000);
+  loadNotice();
+}
+async function loadNotice(){
+  try{
+    const res = await fetch('/api/notice');
+    const data = await res.json().catch(()=>({}));
+    const n = data.notice;
+    const banner = $('noticeBanner');
+    if(!n || !n.enabled){ banner.classList.remove('show'); return; }
+    const level = ['info','warn','danger'].includes(n.level) ? n.level : 'info';
+    banner.className = 'notice-banner show '+(level === 'info' ? '' : level);
+    $('noticeIcon').textContent = level==='danger'?'🚨':(level==='warn'?'⚠️':'ℹ️');
+    $('noticeTitle').textContent = level==='danger'?'KHẨN CẤP':(level==='warn'?'CẢNH BÁO':'THÔNG BÁO');
+    $('noticeText').textContent = n.message || '';
+  }catch(_){}
+}
+document.addEventListener('visibilitychange', ()=>{
+  if(document.visibilityState==='visible' && sessionToken){
     try{ if('wakeLock' in navigator) navigator.wakeLock.request('screen').then(w=>wakeLock=w).catch(()=>{}); }catch(_){}
     loadAllTables(true);
-    if(pollTimer) clearInterval(pollTimer);
-    pollTimer = setInterval(()=>loadAllTables(false), 3000);
-    loadNotice();
-  };
-
-  async function loadNotice(){
-    try{
-      const res = await fetch('/api/notice');
-      const data = await res.json().catch(()=>({}));
-      const n = data.notice;
-      const banner = $('noticeBanner');
-      if(!n || !n.enabled){ banner.classList.remove('show'); return; }
-      const level = ['info','warn','danger'].includes(n.level) ? n.level : 'info';
-      banner.className = 'notice-banner show '+(level === 'info' ? '' : level);
-      $('noticeIcon').textContent = level==='danger'?'🚨':(level==='warn'?'⚠️':'ℹ️');
-      $('noticeTitle').textContent = level==='danger'?'KHẨN CẤP':(level==='warn'?'CẢNH BÁO':'THÔNG BÁO');
-      // SECURITY: dùng textContent thay innerHTML -> chống XSS
-      $('noticeText').textContent = n.message || '';
-    }catch(_){}
   }
-
-  document.addEventListener('visibilitychange', ()=>{
-    if(document.visibilityState==='visible' && sessionToken){
-      try{ if('wakeLock' in navigator) navigator.wakeLock.request('screen').then(w=>wakeLock=w).catch(()=>{}); }catch(_){}
-      loadAllTables(true);
-    }
-  });
-  document.addEventListener('contextmenu', e=>e.preventDefault());
-  document.addEventListener('keydown', e=>{
-    const k = (e.key||'').toLowerCase();
-    if(e.key==='F12' || (e.ctrlKey && e.shiftKey && ['i','j','c','k'].includes(k)) || (e.ctrlKey && ['u','s'].includes(k))) e.preventDefault();
-  });
-
-  // Auto restore nếu có token
-  if(sessionToken){
-    $('gateStatus').className='gate-status';
-    $('gateStatus').textContent='🔄 Đang khôi phục phiên...';
-    // Verify token còn hợp lệ không bằng cách gọi /health hoặc /g/feed thử
-    setTimeout(() => {
-      if(sessionToken){
-        $('gateUnlockedBox').classList.add('on');
-        $('gateMetaText').innerHTML = '✅ Phiên đã khôi phục<br>Nhấn nút để mở bảng cầu';
-        $('gateStatus').className='gate-status ok';
-        $('gateStatus').textContent='✅ Sẵn sàng';
-      }
-    }, 100);
-  }
-})();
+});
+document.addEventListener('contextmenu', e=>e.preventDefault());
+document.addEventListener('keydown', e=>{
+  const k = (e.key||'').toLowerCase();
+  if(e.key==='F12' || (e.ctrlKey && e.shiftKey && ['i','j','c','k'].includes(k)) || (e.ctrlKey && ['u','s'].includes(k))) e.preventDefault();
+});
 </script>
 </body>
 </html>
