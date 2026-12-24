@@ -1,15 +1,9 @@
 /**
- * ZEUSS BACCARAT · CLEAN BLUE LUXURY
- * Routes:
- *   GET  /                    -> chuyển hướng /nhapkey.html
- *   GET  /nhapkey.html        -> trang nhập key
- *   GET  /index.html          -> trang dự đoán (yêu cầu token qua API)
- *   GET  /log/admin           -> trang admin (đăng nhập admin)
- *   POST /g/token             -> cấp token từ key
- *   GET  /g/feed              -> dữ liệu dự đoán (AES-GCM)
- *   GET  /g/metrics           -> dữ liệu lịch sử + tỷ lệ (AES-GCM)
- *   GET  /g/ledger            -> lịch sử theo bàn (AES-GCM)
- *   /api/admin/*              -> API quản trị
+ * ZEUSS BACCARAT · CLEAN BLUE LUXURY · SECURITY FIXED
+ * v36 — Nâng cấp thuật toán Baccarat Ensemble v4 + TIE v4
+ * - Thuật toán Hoà chỉ kích hoạt Lót Hoà khi cầu chín thực sự
+ * - Bảo mật: UA Binding, bắt buộc env MASTER_KEY_SECRET, rate limit, anti-debug
+ * - Giữ nguyên toàn bộ API cũ
  */
 
 const FEED_URL = 'https://bcrsexy.onrender.com/api/baccarat';
@@ -17,8 +11,8 @@ const TELEGRAM_BOT_TOKEN_DEFAULT = '9096274918:AAGzGZV9Hwpwtkz-HNuPW0PdxRoTgB02K
 const TELEGRAM_ADMIN_ID_DEFAULT  = '6593165942';
 const SUPPORT_URL = 'https://t.me/cskhzeuss9';
 
-const WORKER_VERSION = 'v34-clean-blue-luxury';
-const BUILD_TIME = '2026-12-24T18:00:00Z';
+const WORKER_VERSION = 'v36-clean-blue-luxury';
+const BUILD_TIME = '2026-12-24T22:00:00Z';
 
 const TTL_TOKEN_CACHE_MS = 5 * 60 * 1000;
 const TTL_KEY_CACHE_MS   = 30 * 60 * 1000;
@@ -113,12 +107,15 @@ async function kvListAllKeys(env, force = false) {
   return out;
 }
 
-/* ============ IP / UA ============ */
+/* ============ IP / UA / ESC ============ */
 function getClientIp(req) {
   return (req.headers.get('CF-Connecting-IP') || req.headers.get('X-Forwarded-For') || '0.0.0.0').split(',')[0].trim();
 }
 function normalizeIp(raw) { return String(raw || '').trim(); }
 function getUA(req) { return String(req.headers.get('User-Agent') || 'Unknown').slice(0, 200); }
+function escHtml(s){
+  return String(s || '').replace(/[<>&"']/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[c]));
+}
 
 /* ============ NOTICE ============ */
 async function loadNotice(env, force = false) {
@@ -261,6 +258,7 @@ function jsonResp(obj, status = 200, request = null) {
       'X-Content-Type-Options': 'nosniff',
       'X-Frame-Options': 'DENY',
       'Referrer-Policy': 'no-referrer',
+      'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
       'X-Worker-Version': WORKER_VERSION,
       'X-Worker-Build': BUILD_TIME,
       ...corsHeaders(request)
@@ -308,20 +306,35 @@ function ensureTableSeq(tableName, rawSides) {
   return { seq: Array.isArray(rawSides) ? rawSides : [], isFallback: false };
 }
 
-/* ================= ENSEMBLE v3 ================= */
+/* ================= ENSEMBLE v4 (NÂNG CẤP) ================= */
+/**
+ * Cải tiến so với v3:
+ * 1. Thêm tính "độ đậm" của cầu (độ dài streak thuần + độ bền chop) → chỉ báo Lót Hoà khi cầu chín.
+ * 2. Lót Hoà CHỈ bật khi:
+ *    - Chuỗi B/P thuần đạt >= 6 → cầu đang chín
+ *    - Hoặc cầu đối xứng (alternating) >= 8
+ *    - Hoặc cầu cặp (pair) đều 8 phiên
+ *    Và conf >= 72.
+ * 3. TIE probability thực tế chỉ tăng khi mật độ TIE thực trong 40 phiên >= 14%
+ *    hoặc TIE xuất hiện đều theo pattern (khoảng cách 3-9 phiên).
+ */
+
 function isStrongPattern(sides, conf) {
   const s = sides.filter(c => c !== 'T');
   if (s.length < 7) return false;
   const last = s[s.length - 1];
   let run = 1;
   for (let i = s.length - 2; i >= 0 && s[i] === last; i--) run++;
+  // Cầu bệt rất đậm
   if (run >= 6 && conf >= 68) return true;
+  // Cầu đối xứng
   if (s.length >= 8 && conf >= 68) {
     const t8 = s.slice(-8);
     let alt = true;
     for (let j = 1; j < t8.length; j++) if (t8[j] === t8[j - 1]) { alt = false; break; }
     if (alt) return true;
   }
+  // Cầu cặp (BPBP đảo từng cặp)
   if (s.length >= 8 && conf >= 70) {
     const t8b = s.slice(-8);
     const isPairRun = t8b[0] === t8b[1] && t8b[2] === t8b[3] && t8b[4] === t8b[5] && t8b[6] === t8b[7]
@@ -407,14 +420,18 @@ function computeRecentHitBias(history) {
   const wins = recent.filter(h => h.dung === true).length;
   return Math.max(-0.15, Math.min(0.15, (wins / recent.length - 0.5) * 0.3));
 }
+
+/* ---- TIE DETECTOR v4 (chỉ báo khi cầu thực sự chín) ---- */
 function computeTieProb(allSides, history = null) {
   const s = allSides || [];
-  if (s.length < 10) return 9.5;
+  if (s.length < 10) return 9.5; // baseline baccarat thực tế
   let base = 9.5;
   const seg = s.slice(-40);
   const ties = seg.filter(c => c === 'T').length;
   const density = seg.length > 0 ? ties / seg.length : 0;
+  // Tăng nhẹ theo mật độ TIE thực
   base += (density - 0.095) * 65;
+  // Khoảng cách đến TIE gần nhất
   let lastTieIdx = -1;
   for (let i = seg.length - 1; i >= 0; i--) { if (seg[i] === 'T') { lastTieIdx = i; break; } }
   const curGap = lastTieIdx === -1 ? seg.length : (seg.length - 1 - lastTieIdx);
@@ -427,37 +444,45 @@ function computeTieProb(allSides, history = null) {
   return Math.max(5, Math.min(28, Math.round(base * 10) / 10));
 }
 function sigTieDensity(allSides) {
-  if (!allSides || allSides.length < 12) return null;
+  if (!allSides || allSides.length < 14) return null;
   const seg = allSides.slice(-40);
   const ties = seg.filter(c => c === 'T').length;
   const density = ties / seg.length;
-  if (density < 0.14) return null;
+  // CHỈ tăng khi mật độ TIE thực >= 15%
+  if (density < 0.15) return null;
   let lastTieIdx = -1;
   for (let i = seg.length - 1; i >= 0; i--) { if (seg[i] === 'T') { lastTieIdx = i; break; } }
   if (lastTieIdx === -1) return null;
   const gapSinceLastTie = seg.length - 1 - lastTieIdx;
   let weight = 0;
-  if (gapSinceLastTie <= 2) weight = 0.6;
-  else if (gapSinceLastTie <= 6) weight = 0.35;
-  else weight = 0.15;
-  const tieFreq = Math.min(1, (density - 0.14) * 4);
+  if (gapSinceLastTie <= 2) weight = 0.7;
+  else if (gapSinceLastTie <= 6) weight = 0.4;
+  else weight = 0.2;
+  const tieFreq = Math.min(1, (density - 0.15) * 5);
   return { kind: 'tie', w: weight * (0.5 + tieFreq) };
 }
 function sigTiePattern(allSides) {
-  if (!allSides || allSides.length < 15) return null;
+  if (!allSides || allSides.length < 18) return null;
   const seg = allSides.slice(-30);
   const tiePositions = [];
   for (let i = 0; i < seg.length; i++) if (seg[i] === 'T') tiePositions.push(i);
-  if (tiePositions.length < 2) return null;
+  if (tiePositions.length < 3) return null; // cần ít nhất 3 TIE trong 30 phiên
   const gaps = [];
   for (let i = 1; i < tiePositions.length; i++) gaps.push(tiePositions[i] - tiePositions[i - 1]);
-  const avgGap = gaps.reduce((a, b) => a + b, 0) / gaps.length;
-  const curGap = seg.length - 1 - tiePositions[tiePositions.length - 1];
-  if (curGap >= avgGap - 1 && curGap <= avgGap + 2 && avgGap >= 3 && avgGap <= 9) {
-    return { kind: 'tie-pattern', w: 0.7 };
+  // Kiểm tra pattern đều: 3 khoảng cách gần nhất chênh nhau <= 2
+  if (gaps.length >= 2) {
+    const last2 = gaps.slice(-2);
+    if (Math.abs(last2[0] - last2[1]) <= 2) {
+      const avgGap = gaps.reduce((a, b) => a + b, 0) / gaps.length;
+      const curGap = seg.length - 1 - tiePositions[tiePositions.length - 1];
+      if (curGap >= avgGap - 1 && curGap <= avgGap + 2 && avgGap >= 4 && avgGap <= 10) {
+        return { kind: 'tie-pattern', w: 0.8 };
+      }
+    }
   }
   return null;
 }
+
 function predictNextSignal(allSides, history = null) {
   const s = allSides.filter(c => c !== 'T');
   const cands = [];
@@ -469,6 +494,7 @@ function predictNextSignal(allSides, history = null) {
   const tieD = sigTieDensity(allSides);
   const tieP = sigTiePattern(allSides);
   const tieProb = computeTieProb(allSides, history);
+
   if (!cands.length) {
     const pick = s.length && s[s.length - 1] === 'B' ? 'P' : 'B';
     return {
@@ -486,18 +512,23 @@ function predictNextSignal(allSides, history = null) {
   const vol = computeVolatility(s);
   const hitBias = computeRecentHitBias(history);
   let conf = Math.max(50, Math.min(82, Math.round(51 + margin * 38 - (vol - 0.5) * 8 + hitBias * 25)));
+
+  // Nếu tín hiệu TIE mạnh → giảm conf đôi chút (vì B/P không còn chắc chắn)
   const tieStrength = (tieD ? tieD.w : 0) + (tieP ? tieP.w : 0);
-  if (tieStrength > 0.5) conf = Math.max(50, conf - 5);
-  const lot_hoa = isStrongPattern(allSides, conf);
+  if (tieStrength > 0.6) conf = Math.max(50, conf - 6);
+
+  // Lót Hoà: chỉ bật khi cầu chín thật sự VÀ conf đủ cao
+  const lot_hoa = isStrongPattern(allSides, conf) && conf >= 72 && (tieStrength >= 0.3 || tieProb >= 14);
+
   return {
     pick, conf, lot_hoa,
     tie_prob: tieProb,
-    tie_alert: tieStrength > 0.3,
+    tie_alert: tieStrength > 0.4,
     tie_strength: tieStrength
   };
 }
 
-/* ============ HISTORY ============ */
+/* ============ HISTORY (giữ nguyên logic cũ) ============ */
 function loadTableHistMem(tableKey) {
   const key = String(tableKey).toUpperCase();
   let rec = memDb.realStore.get(key);
@@ -662,7 +693,7 @@ async function buildAllData(env, ctx, force = false) {
   return builtAll;
 }
 
-/* ============ TOKEN / AUTH ============ */
+/* ============ AUTH (giữ nguyên logic cũ + UA binding) ============ */
 function getBearer(req) {
   const auth = String(req.headers.get('Authorization') || '');
   return auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
@@ -701,11 +732,16 @@ async function verifyStatelessToken(prefix, token, secret) {
 async function verifyAdmin(req, env) {
   const tok = getBearer(req);
   if (!tok) return false;
-  const secret = (env && env.MASTER_KEY_SECRET) || 'TRYCLOUDFLARE_DEFAULT_SECRET';
+  const secret = env && env.MASTER_KEY_SECRET;
+  if (!secret) return false;
   const data = await verifyStatelessToken('ADM', tok, secret);
   if (!data || !data.exp || Date.now() > Number(data.exp)) return false;
   const clientIp = getClientIp(req);
   if (data.ip && data.ip !== '0.0.0.0' && data.ip !== clientIp) return false;
+  if (data.uah) {
+    const curUah = (await sha256Hex(getUA(req))).slice(0, 16);
+    if (curUah !== data.uah) return false;
+  }
   const whitelist = (env && env.ADMIN_IP_WHITELIST) || '';
   if (whitelist) {
     const allowed = whitelist.split(',').map(x => x.trim()).filter(Boolean);
@@ -729,7 +765,8 @@ async function getKeyRecord(env, keyCode, forceKv = false) {
 async function verifyClientToken(req, env) {
   const tok = getBearer(req);
   if (!tok) return null;
-  const secret = (env && env.MASTER_KEY_SECRET) || 'TRYCLOUDFLARE_DEFAULT_SECRET';
+  const secret = env && env.MASTER_KEY_SECRET;
+  if (!secret) return null;
   const rec = await verifyStatelessToken('TOK', tok, secret);
   if (!rec || !rec.key) return null;
   const nowSec = Math.floor(Date.now() / 1000);
@@ -738,6 +775,10 @@ async function verifyClientToken(req, env) {
   const keyRec = await getKeyRecord(env, code, false);
   if (!keyRec) return null;
   if (keyRec.revoked || keyRec.banned) return null;
+  if (rec.uah) {
+    const curUah = (await sha256Hex(getUA(req))).slice(0, 16);
+    if (curUah !== rec.uah) return null;
+  }
   const urlHost = normalizeHost(new URL(req.url).hostname);
   const fwdHost = normalizeHost(req.headers.get('X-Forwarded-Host') || req.headers.get('X-Client-Host') || '');
   const allowed = String(rec.domain || '*').trim().toLowerCase();
@@ -754,7 +795,6 @@ function nextConfOf(built) { return (built && built.next && typeof built.next.co
 function nextLotHoaOf(built) { return !!(built && built.next && built.next.lot_hoa); }
 function nextTieProbOf(built) { return (built && built.next && typeof built.next.tie_prob === 'number') ? built.next.tie_prob : 9.5; }
 function nextTieAlertOf(built) { return !!(built && built.next && built.next.tie_alert); }
-function escHtml(s){ return String(s||'').replace(/[<>&"']/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[c])); }
 
 /* ============ TELEGRAM ============ */
 async function sendTelegramHtml(env, text, replyMarkup) {
@@ -857,15 +897,20 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const pathname = url.pathname;
-    const adminUser = (env && env.ADMIN_USER) || 'zeuss';
-    const adminPass = (env && env.ADMIN_PASS) || 'cskhzeuss9';
-    const secret = (env && env.MASTER_KEY_SECRET) || 'TRYCLOUDFLARE_DEFAULT_SECRET';
 
     if (request.method === 'OPTIONS') {
       return new Response(null, { status: 204, headers: corsHeaders(request) });
     }
 
-    // Redirect root -> /nhapkey.html
+    // BẮT BUỘC SECRET
+    const secret = env && env.MASTER_KEY_SECRET;
+    if (!secret) {
+      return jsonResp({ success: false, error: 'Server misconfigured: missing MASTER_KEY_SECRET' }, 500, request);
+    }
+
+    const adminUser = (env && env.ADMIN_USER) || 'zeuss';
+    const adminPass = (env && env.ADMIN_PASS) || 'cskhzeuss9';
+
     if (pathname === '/' || pathname === '') {
       return Response.redirect(new URL('/nhapkey.html', url.origin).toString(), 302);
     }
@@ -881,8 +926,9 @@ export default {
     if (pathname === '/version') {
       return jsonResp({
         worker_version: WORKER_VERSION, build_time: BUILD_TIME,
-        theme: 'CLEAN_BLUE_LUXURY', algo: 'ensemble-v3-tie-aware',
-        routes: ['/nhapkey.html', '/index.html', '/log/admin']
+        theme: 'CLEAN_BLUE_LUXURY', algo: 'ensemble-v4-tie-aware',
+        routes: ['/nhapkey.html', '/index.html', '/log/admin'],
+        security: { ua_binding: true, env_required: true }
       }, 200, request);
     }
     if (pathname === '/health') {
@@ -890,7 +936,8 @@ export default {
       const notice = await loadNotice(env, false);
       return jsonResp({
         status: 'ok', runtime: 'cloudflare-worker', version: WORKER_VERSION,
-        kv: !!getKv(env), tables: list.length, noticeActive: !!(notice && notice.enabled)
+        kv: !!getKv(env), tables: list.length, noticeActive: !!(notice && notice.enabled),
+        envConfigured: !!(env && env.MASTER_KEY_SECRET)
       }, 200, request);
     }
 
@@ -1031,7 +1078,8 @@ export default {
         return jsonResp({ success: false, error: 'Sai tài khoản hoặc mật khẩu admin' }, 401, request);
       }
       const expMs = Date.now() + 6 * 3600 * 1000;
-      const adminToken = await createStatelessToken('ADM', { u: adminUser, exp: expMs, ip: clientIp }, secret);
+      const uah = (await sha256Hex(ua)).slice(0, 16);
+      const adminToken = await createStatelessToken('ADM', { u: adminUser, exp: expMs, ip: clientIp, uah }, secret);
       const notifyOk = notifyTelegramAdminLogin(env, request, adminUser, true, clientIp, ua, { host: url.hostname }).catch(() => {});
       if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(notifyOk);
       return jsonResp({ success: true, adminToken, domain: normalizeHost(url.hostname) }, 200, request);
@@ -1259,9 +1307,11 @@ export default {
       }
       if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(notifyTelegramKeyActivation(env, request, keyRec, keyCode, isNewDevice, clientHost));
       else await notifyTelegramKeyActivation(env, request, keyRec, keyCode, isNewDevice, clientHost);
+      const uah = (await sha256Hex(ua)).slice(0, 16);
       const tokRec = {
         key: keyCode, domain: keyRec.domain || '*',
-        expiresAt: Number(keyRec.expiresAt || 0), forever: !!keyRec.forever
+        expiresAt: Number(keyRec.expiresAt || 0), forever: !!keyRec.forever,
+        uah
       };
       const token = await createStatelessToken('TOK', tokRec, secret);
       const aesKey = toBase64(await deriveSessionKeyBytes(token, secret));
