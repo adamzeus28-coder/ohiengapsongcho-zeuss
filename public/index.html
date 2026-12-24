@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="google" content="notranslate">
 <meta name="theme-color" content="#F4F8FF">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self'; img-src 'self' data:; media-src 'self' https://www.image2url.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="X-Content-Type-Options" content="nosniff">
+<meta name="referrer" content="no-referrer">
 <title>ZEUSS Baccarat · Clean Blue Luxury</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -35,8 +38,10 @@ body{
     var(--bg);
   color:var(--text);font-family:var(--font);font-size:14px;line-height:1.5;
   padding:14px 12px 80px;-webkit-font-smoothing:antialiased;overflow-x:hidden;
+  -webkit-user-select:none;user-select:none;
 }
 button,input,select{font-family:inherit;font-size:inherit;color:inherit}
+input,textarea{-webkit-user-select:text;user-select:text}
 
 .wrap{max-width:1280px;margin:0 auto;position:relative}
 
@@ -158,7 +163,7 @@ button,input,select{font-family:inherit;font-size:inherit;color:inherit}
 .btn-pip-card:hover{filter:brightness(1.05)}
 .btn-pip-card:active{transform:translateY(1px)}
 
-.pip-float{position:fixed;left:14px;bottom:calc(16px + env(safe-area-inset-bottom));width:300px;background:var(--card);border:1px solid var(--primary);border-radius:var(--radius);box-shadow:var(--shadow-xl),0 0 0 2px rgba(37,99,235,0.15);z-index:1200;display:none;touch-action:none;overflow:hidden}
+.pip-float{position:fixed;left:14px;bottom:calc(16px + env(safe-area-inset-bottom));width:300px;background:var(--card);border:1px solid var(--primary);border-radius:var(--radius);box-shadow:var(--shadow-xl),0 0 0 2px rgba(37,99,235,0.15);z-index:1200;display:none;touch-action:none;overflow:hidden;-webkit-overflow-scrolling:touch}
 .pip-float.show{display:block;animation:pipSlide 0.3s ease}
 @keyframes pipSlide{from{transform:translateY(20px);opacity:0}to{transform:translateY(0);opacity:1}}
 .pip-top-bar{background:linear-gradient(135deg,var(--primary) 0%,var(--primary-2) 100%);padding:10px 12px;display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:800;letter-spacing:0.3px;cursor:grab;user-select:none;color:#fff}
@@ -200,7 +205,22 @@ button,input,select{font-family:inherit;font-size:inherit;color:inherit}
 .notice-content p{margin:0;font-size:12.5px;font-weight:600;color:var(--text-2);line-height:1.5}
 
 #z-badge{position:fixed;bottom:8px;right:10px;font-size:14px;font-weight:900;color:#fff;background:linear-gradient(135deg,var(--primary) 0%,var(--primary-2) 100%);border-radius:50%;width:32px;height:32px;display:grid;place-items:center;box-shadow:0 6px 18px var(--primary-glow);z-index:99999;user-select:none;pointer-events:none;animation:logoPulse 2.5s ease-in-out infinite}
-@keyframes logoPulse{0%,100%{box-shadow:0 10px 30px var(--primary-glow),0 4px 0 var(--primary-3);transform:scale(1)}50%{box-shadow:0 14px 40px var(--primary-glow),0 4px 0 var(--primary-3);transform:scale(1.03)}}
+
+/* iOS PIP FIX — overlay nổi toàn màn hình */
+.pip-ios-overlay{position:fixed;inset:0;background:rgba(23,37,84,0.95);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);z-index:9500;display:none;align-items:center;justify-content:center;padding:16px;animation:fadeIn 0.25s}
+.pip-ios-overlay.show{display:flex}
+.pip-ios-card{width:min(420px,100%);background:var(--card);border:2px solid var(--primary);border-radius:var(--radius-lg);padding:22px;box-shadow:var(--shadow-xl),0 0 0 3px rgba(37,99,235,0.25)}
+.pip-ios-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.pip-ios-head h3{margin:0;font-size:14px;font-weight:900;color:var(--navy)}
+.pip-ios-head button{background:var(--red-bg);border:1px solid var(--red-border);color:var(--red);border-radius:8px;padding:6px 12px;font-size:12px;font-weight:800;cursor:pointer}
+.pip-ios-body{display:flex;flex-direction:column;align-items:center;gap:12px}
+.pip-ios-round{font-size:12.5px;font-weight:700;color:var(--text-3);text-align:center}
+.pip-ios-pred{width:100%;padding:20px;border-radius:var(--radius-sm);font-size:28px;font-weight:900;letter-spacing:1px;text-transform:uppercase;text-align:center;color:#fff;box-shadow:0 8px 24px rgba(37,99,235,0.35)}
+.pip-ios-pred.B{background:linear-gradient(135deg,var(--primary) 0%,var(--primary-2) 100%)}
+.pip-ios-pred.P{background:linear-gradient(135deg,#0EA5E9 0%,#0284C7 100%)}
+.pip-ios-hedge{width:100%;padding:10px;border-radius:10px;background:linear-gradient(135deg,#10B981 0%,#059669 100%);color:#fff;font-size:13px;font-weight:800;text-align:center;display:none;box-shadow:0 4px 12px rgba(16,185,129,0.35)}
+.pip-ios-hedge.show{display:block;animation:hedgePulse 1.5s infinite}
+.pip-ios-select{width:100%;background:var(--bg);border:1px solid var(--border);color:var(--navy);font-weight:700;font-size:13px;padding:10px 12px;border-radius:10px;outline:none}
 
 @media(max-width:640px){
   body{padding:10px 8px 70px}
@@ -282,7 +302,7 @@ button,input,select{font-family:inherit;font-size:inherit;color:inherit}
 
 <div class="pip-float" id="pipFloatWidget">
   <div class="pip-top-bar" id="pipDragHandle">
-    <span id="pipTblTitle">⚡ C09 • #--</span>
+    <span id="pipTblTitle">C9 • #--</span>
     <div style="display:flex;gap:5px;align-items:center">
       <button type="button" onclick="openCanvasPiP()" title="Mở PiP">📺</button>
       <button type="button" onclick="document.getElementById('pipFloatWidget').classList.remove('show')">✕</button>
@@ -293,6 +313,21 @@ button,input,select{font-family:inherit;font-size:inherit;color:inherit}
     <div class="pip-pred-box P" id="pipPredBox">PLAYER</div>
     <div class="pip-hedge-bubble" id="pipHedgeBubble">🟢 LÓT HÒA</div>
     <select id="pipTableSelect" onchange="switchPiP(this.value)"></select>
+  </div>
+</div>
+
+<div class="pip-ios-overlay" id="pipIosOverlay">
+  <div class="pip-ios-card">
+    <div class="pip-ios-head">
+      <h3>📺 PIP MODE · iOS</h3>
+      <button onclick="closeIosPiP()">✕ ĐÓNG</button>
+    </div>
+    <div class="pip-ios-body">
+      <div class="pip-ios-round" id="pipIosRound">🎯 Phiên #-- • Tin cậy --%</div>
+      <div class="pip-ios-pred P" id="pipIosPred">PLAYER</div>
+      <div class="pip-ios-hedge" id="pipIosHedge">🟢 LÓT HÒA</div>
+      <select class="pip-ios-select" id="pipIosSelect" onchange="switchPiP(this.value)"></select>
+    </div>
   </div>
 </div>
 
@@ -313,8 +348,14 @@ const EP_FEED = '/g/feed';
 const EP_METRICS = '/g/metrics';
 const EP_LEDGER = '/g/ledger';
 
-let sessionToken = sessionStorage.getItem('bcr_tok') || localStorage.getItem('bcr_tok') || '';
-let sessionAesKey = sessionStorage.getItem('bcr_aes') || localStorage.getItem('bcr_aes') || '';
+let sessionToken = sessionStorage.getItem('bcr_tok') || '';
+let sessionAesKey = sessionStorage.getItem('bcr_aes') || '';
+
+try{
+  localStorage.removeItem('bcr_tok');
+  localStorage.removeItem('bcr_aes');
+}catch(_){}
+
 let allTables = [];
 let activeFilter = 'ALL';
 let pipTable = '';
@@ -324,6 +365,11 @@ let pollTimer = null;
 let wakeLock = null;
 let isPolling = false;
 
+// Detect iOS
+const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+const isSafari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent);
+
+// BGM
 const BGM_URLS = ['https://www.image2url.com/r2/default/audio/1797578249600-5ae8363d-ad74-43fd-9a82-513aea18319d.mp3','/bgm.mp3'];
 const bgmAudio = new Audio();
 bgmAudio.loop = true; bgmAudio.preload = 'none'; bgmAudio.volume = 0.35;
@@ -363,8 +409,10 @@ async function toggleBgm(){
 }
 ['pointerdown','keydown'].forEach(ev => document.addEventListener(ev, startBgmOnInteraction, { once: true, passive: true }));
 
-function isHedgeShown(np){ return !!(np && np.lot_hoa && Number(np.conf||0) >= 70); }
+// Helpers
+function isHedgeShown(np){ return !!(np && np.lot_hoa && Number(np.conf||0) >= 72); }
 function getTieProb(np){ return (np && typeof np.tie_prob === 'number') ? np.tie_prob : 9.5; }
+function esc(s){ return String(s == null ? '' : s).replace(/[<>&"']/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[c])); }
 function apiHeaders(){
   const h = { 'Content-Type':'application/json', 'X-Client-Host': location.hostname };
   if(sessionToken) h['Authorization'] = 'Bearer '+sessionToken;
@@ -391,8 +439,6 @@ function logoutKey(){
   try{
     sessionStorage.removeItem('bcr_tok');
     sessionStorage.removeItem('bcr_aes');
-    localStorage.removeItem('bcr_tok');
-    localStorage.removeItem('bcr_aes');
   }catch(_){}
   sessionToken=''; sessionAesKey=''; detailTable=''; recTable=''; pipTable=''; allTables=[];
   if(pollTimer){ clearInterval(pollTimer); pollTimer=null; }
@@ -406,14 +452,14 @@ function computeRecScore(t){
   const acc = Number(t.accuracy)||0;
   let score = conf; let reason = [];
   const strongHedge = isHedgeShown(np);
-  if(strongHedge){ score += 25; reason.push('🔥 Lót Hòa'); }
-  if(ev >= 5 && acc >= 60){ score += 18; reason.push('📊 Đúng '+acc+'%'); }
-  else if(ev >= 3 && acc >= 55){ score += 10; reason.push('📊 Đúng '+acc+'%'); }
-  if(conf >= 80){ score += 12; reason.push('⭐ Tin cậy '+conf+'%'); }
-  else if(conf >= 70){ score += 6; reason.push('⭐ Tin cậy '+conf+'%'); }
+  if(strongHedge){ score += 25; reason.push('Lót Hòa'); }
+  if(ev >= 5 && acc >= 60){ score += 18; reason.push('Đúng '+acc+'%'); }
+  else if(ev >= 3 && acc >= 55){ score += 10; reason.push('Đúng '+acc+'%'); }
+  if(conf >= 80){ score += 12; reason.push('Tin cậy '+conf+'%'); }
+  else if(conf >= 70){ score += 6; reason.push('Tin cậy '+conf+'%'); }
   if(ev === 0) score -= 10;
-  if(ev >= 5 && acc < 45){ score -= 20; reason.push('⚠️ Tỷ lệ '+acc+'%'); }
-  return { score, reason: reason.slice(0,2).join(' • ') || '📊 Điểm tổng hợp' };
+  if(ev >= 5 && acc < 45){ score -= 20; reason.push('Tỷ lệ '+acc+'%'); }
+  return { score, reason: reason.slice(0,2).join(' • ') || 'Điểm tổng hợp' };
 }
 function renderRecBanner(){
   const banner = $('recBanner'); if(!banner) return;
@@ -429,12 +475,12 @@ function renderRecBanner(){
   const np = best.next_prediction || { du_doan:'PLAYER', code:'P', conf:50, lot_hoa:false };
   const strongHedge = isHedgeShown(np);
   const tieProb = getTieProb(np);
-  $('recTableName').textContent = '⚡ BÀN '+String(best.table).toUpperCase();
-  $('recScoreTag').textContent = '⭐ '+Math.round(bestInfo.score)+'Đ';
+  $('recTableName').textContent = 'BÀN '+String(best.table).toUpperCase();
+  $('recScoreTag').textContent = Math.round(bestInfo.score)+'Đ';
   $('recReason').textContent = bestInfo.reason;
-  let statsHtml = '<span class="bubble '+np.code+'">'+np.du_doan+' '+np.conf+'%</span>';
+  let statsHtml = '<span class="bubble '+np.code+'">'+esc(np.du_doan)+' '+np.conf+'%</span>';
   if(strongHedge) statsHtml += '<span class="bubble hedge">🟢 LÓT HÒA '+tieProb+'%</span>';
-  statsHtml += '<span class="rec-stat">📊 '+(best.evaluated ? best.accuracy+'%' : '--%')+'</span>';
+  statsHtml += '<span class="rec-stat">'+(best.evaluated ? best.accuracy+'%' : '--%')+'</span>';
   $('recStats').innerHTML = statsHtml;
 }
 function recOpenDetail(){ if(recTable) openDetail(recTable); }
@@ -475,7 +521,8 @@ function renderRoadHTML(seq, serverGrid){
   for(let c=0;c<cols;c++){
     for(let r=0;r<rows;r++){
       const ch = m[r] && m[r][c];
-      html += ch ? '<div class="br-cell"><span class="bead-ring '+ch+'">'+(ch==='T'?'H':ch)+'</span></div>' : '<div class="br-cell"></div>';
+      const safeCh = (ch === 'B' || ch === 'P' || ch === 'T') ? ch : '';
+      html += safeCh ? '<div class="br-cell"><span class="bead-ring '+safeCh+'">'+(safeCh==='T'?'H':safeCh)+'</span></div>' : '<div class="br-cell"></div>';
     }
   }
   return html;
@@ -491,7 +538,7 @@ function renderMiniHistory(tableName, serverHands){
     const side = (h.du_doan_code==='B'||h.du_doan==='BANKER')?'B':'P';
     const cls = h.dung===true?'win':(h.dung===false?'lose':'tie');
     const mark = h.dung===true?'✓':(h.dung===false?'✕':'H');
-    html += '<span class="mini-pill '+cls+'">#'+h.van+' '+side+' '+mark+'</span>';
+    html += '<span class="mini-pill '+cls+'">#'+Number(h.van||0)+' '+side+' '+mark+'</span>';
   }
   html += '</div>';
   return html;
@@ -520,11 +567,14 @@ function renderGrid(){
     const isRec = t.table === recTable;
     const strongHedge = isHedgeShown(np);
     const tieProb = getTieProb(np);
-    const nameExtra = isRec ? '<span class="card-rec-badge">⭐ KHUYẾN NGHỊ</span>' : '';
-    const accIcon = t.evaluated ? (t.accuracy >= 60 ? '🔥' : t.accuracy >= 50 ? '✨' : '📉') : '⏳';
+    const nameExtra = isRec ? '<span class="card-rec-badge">KHUYẾN NGHỊ</span>' : '';
+    const safeTable = esc(t.table);
+    const safeCode = (np.code === 'B' || np.code === 'P') ? np.code : 'P';
+    const safeDudoan = esc(np.du_doan);
+    // ĐÃ BỎ ICON ⚡ trước tên bàn và ICON 🔥 trước tỷ lệ thắng
     return '<article class="t-card'+(isRec?' is-rec':'')+'">'
       + '<div class="t-card-head">'
-      + '<div class="t-name">⚡ Bàn '+String(t.table).toUpperCase()+nameExtra+'</div>'
+      + '<div class="t-name">Bàn '+safeTable.toUpperCase()+nameExtra+'</div>'
       + '<div class="live-tag'+(t.isFallback?' paused':'')+'">'+(t.isFallback?'⏸️ Tạm':'📡 LIVE')+'</div>'
       + '</div>'
       + '<div class="road-area">'
@@ -532,14 +582,14 @@ function renderGrid(){
       + '<div class="road-legend"><span>🔵 P:'+(t.countP||0)+' 🔷 B:'+(t.countB||0)+' 🟠 H:'+(t.ties||0)+'</span><span>📊 Ván #'+(t.seq?t.seq.length:0)+'</span></div>'
       + '</div>'
       + '<div class="stats-area">'
-      + '<div class="acc-big"><strong>'+accIcon+' '+(t.evaluated ? t.accuracy+'%' : '--%')+'</strong><small>Tỷ lệ đúng</small></div>'
+      + '<div class="acc-big"><strong>'+(t.evaluated ? t.accuracy+'%' : '--%')+'</strong><small>Tỷ lệ đúng</small></div>'
       + '<div class="bars-col">'
       + '<div class="bar-row"><span>✅ Thắng</span><div class="bar-track"><div class="bar-fill win" style="width:'+winPct+'%"></div></div><span>'+(t.correct||0)+'</span></div>'
       + '<div class="bar-row"><span>❌ Thua</span><div class="bar-track"><div class="bar-fill lose" style="width:'+losePct+'%"></div></div><span>'+(t.wrong||0)+'</span></div>'
       + '<div class="card-subfoot">'
       + '<span>📊 '+(t.evaluated||0)+' phiên đối soát</span>'
       + '<div class="pred-stack">'
-      + '<span class="bubble '+np.code+'">'+np.du_doan+' '+np.conf+'%</span>'
+      + '<span class="bubble '+safeCode+'">'+safeDudoan+' '+np.conf+'%</span>'
       + (strongHedge ? '<div class="hedge-line">🟢 Lót Hòa: <span class="pct">'+tieProb+'%</span></div>' : '')
       + '</div>'
       + renderMiniHistory(t.table, t.hands)
@@ -547,8 +597,8 @@ function renderGrid(){
       + '</div>'
       + '</div>'
       + '<div class="card-footer-btns">'
-      + '<button class="btn-enter" onclick="openDetail(\''+t.table+'\')">🎯 Vào bàn</button>'
-      + '<button class="btn-pip-card" onclick="openPiP(\''+t.table+'\')">📺 PiP</button>'
+      + '<button class="btn-enter" onclick="openDetail(\''+safeTable+'\')">🎯 Vào bàn</button>'
+      + '<button class="btn-pip-card" onclick="openPiP(\''+safeTable+'\')">📺 PiP</button>'
       + '</div>'
       + '</article>';
   }).join('');
@@ -640,7 +690,7 @@ function syncPiP(){
   if(!allTables || !allTables.length){
     $('pipPredBox').textContent='--';
     $('pipPredBox').className='pip-pred-box P';
-    $('pipTblTitle').textContent='⚡ -- • #--';
+    $('pipTblTitle').textContent='C9 • #--';
     $('pipRoundText').textContent='⏳ Chưa có dữ liệu';
     return;
   }
@@ -648,12 +698,12 @@ function syncPiP(){
   if(!t) return;
   pipTable = t.table;
   $('pipTableSelect').innerHTML = allTables.map(x =>
-    '<option value="'+x.table+'"'+(x.table===t.table?' selected':'')+'>⚡ Bàn '+x.table+'</option>'
+    '<option value="'+esc(x.table)+'"'+(x.table===t.table?' selected':'')+'>Bàn '+esc(x.table)+'</option>'
   ).join('');
   const nextRound = Number(t.round||(t.seq?t.seq.length:0)||0)+1;
   const np = t.next_prediction || { du_doan:'PLAYER', code:'P', conf:50, lot_hoa:false };
   const tieProb = getTieProb(np);
-  $('pipTblTitle').textContent = '⚡ '+String(t.table).toUpperCase()+' • #'+nextRound;
+  $('pipTblTitle').textContent = String(t.table).toUpperCase()+' • #'+nextRound;
   $('pipRoundText').textContent = '🎯 Phiên #'+nextRound+' • '+np.conf+'% • '+(t.evaluated ? t.accuracy+'%' : '--%');
   const box = $('pipPredBox');
   box.className = 'pip-pred-box '+(np.code==='B'?'B':'P');
@@ -665,15 +715,37 @@ function syncPiP(){
   } else {
     hb.classList.remove('show');
   }
+  // iOS PiP sync
+  $('pipIosRound').textContent = '🎯 Phiên #'+nextRound+' • '+np.conf+'% • '+(t.evaluated ? t.accuracy+'%' : '--%');
+  const ipb = $('pipIosPred');
+  ipb.className = 'pip-ios-pred '+(np.code==='B'?'B':'P');
+  ipb.textContent = np.du_doan;
+  const ih = $('pipIosHedge');
+  if(isHedgeShown(np)){ ih.classList.add('show'); ih.textContent='🟢 LÓT HÒA '+tieProb+'%'; }
+  else ih.classList.remove('show');
+  $('pipIosSelect').innerHTML = allTables.map(x =>
+    '<option value="'+esc(x.table)+'"'+(x.table===t.table?' selected':'')+'>Bàn '+esc(x.table)+'</option>'
+  ).join('');
 }
+
+// ============ PIP HANDLING ============
 function openPiP(tbl){
   if(tbl) pipTable = tbl;
   else if(!pipTable && allTables.length){
     const sorted = allTables.slice().sort((a,b)=>(b.rankScore||b.accuracy||0)-(a.rankScore||a.accuracy||0));
     pipTable = sorted[0].table;
   }
+  // iOS Safari không hỗ trợ Document PiP/video PiP → dùng overlay
+  if(isIOS || isSafari){
+    syncPiP();
+    $('pipIosOverlay').classList.add('show');
+    return;
+  }
   $('pipFloatWidget').classList.add('show');
   syncPiP();
+}
+function closeIosPiP(){
+  $('pipIosOverlay').classList.remove('show');
 }
 function switchPiP(v){ pipTable = v; syncPiP(); }
 
@@ -686,7 +758,7 @@ function drawPiPCanvas(ctx, canvas, t, nextRound, np, tieProb, hedge){
   ctx.strokeStyle = '#DBEAFE'; ctx.lineWidth = 2; ctx.strokeRect(8,8,W-16,H-16);
   ctx.fillStyle = '#2563EB'; ctx.fillRect(8,8,W-16,6);
   ctx.fillStyle = '#172554'; ctx.font = '900 18px "Be Vietnam Pro",system-ui';
-  ctx.fillText('⚡ BÀN '+String(t.table).toUpperCase()+' #'+nextRound, 20, 44);
+  ctx.fillText('BÀN '+String(t.table).toUpperCase()+' #'+nextRound, 20, 44);
   ctx.fillStyle = '#6B7A99'; ctx.font = '700 13px "Be Vietnam Pro",system-ui';
   ctx.fillText(np.conf+'% tin cậy', 20, 66);
   const grad = ctx.createLinearGradient(0, 82, 0, 148);
@@ -706,6 +778,12 @@ function drawPiPCanvas(ctx, canvas, t, nextRound, np, tieProb, hedge){
   }
 }
 async function openCanvasPiP(){
+  // iOS → dùng overlay
+  if(isIOS || isSafari){
+    syncPiP();
+    $('pipIosOverlay').classList.add('show');
+    return;
+  }
   try{
     const t = allTables.find(x=>x.table===pipTable) || allTables[0];
     if(!t){ $('pipFloatWidget').classList.add('show'); return; }
@@ -790,9 +868,9 @@ async function renderDetailModal(tbl){
     const resTxt = h.dung===true?'✅ ĐÚNG':(h.dung===false?'❌ SAI':'➖ HÒA');
     const hedgeTag = h.lot_hoa ? ' <span class="bubble hedge">🟢 LÓT HÒA'+(typeof h.tie_prob==='number' ? ' '+h.tie_prob+'%' : '')+'</span>' : '';
     return '<tr>'
-      + '<td><b>#'+h.van+'</b></td>'
-      + '<td><span class="bubble '+predCls+'">'+h.du_doan+' '+h.conf+'%</span>'+hedgeTag+'</td>'
-      + '<td><b>'+h.ket_qua+'</b></td>'
+      + '<td><b>#'+Number(h.van||0)+'</b></td>'
+      + '<td><span class="bubble '+predCls+'">'+esc(h.du_doan)+' '+h.conf+'%</span>'+hedgeTag+'</td>'
+      + '<td><b>'+esc(h.ket_qua)+'</b></td>'
       + '<td><span class="bubble '+resCls+'">'+resTxt+'</span></td>'
       + '</tr>';
   }).join('');
@@ -845,28 +923,84 @@ async function loadNotice(){
   }catch(_){}
 }
 
-function boot(){
+async function boot(){
   if(!sessionToken || !sessionAesKey){
     location.href = '/nhapkey.html';
     return;
   }
   try{ if('wakeLock' in navigator) navigator.wakeLock.request('screen').then(w=>wakeLock=w).catch(()=>{}); }catch(_){}
+  try{
+    const test = await fetch(EP_METRICS + '?_t=' + Date.now(), { headers: apiHeaders(), cache: 'no-store' });
+    if(test.status === 401){ logoutKey(); return; }
+  }catch(_){}
   loadAllTables(true);
   if(pollTimer) clearInterval(pollTimer);
   pollTimer = setInterval(()=>loadAllTables(false), 3000);
   loadNotice();
 }
+
+// ============ CHỐNG DUMP / CRACK ============
+// 1. Chặn chuột phải + copy + chọn text
+document.addEventListener('contextmenu', e => e.preventDefault());
+document.addEventListener('copy', e => {
+  if(!e.target.closest('input,textarea')) e.preventDefault();
+});
+document.addEventListener('dragstart', e => e.preventDefault());
+
+// 2. Anti-debug timing
+setInterval(() => {
+  const t0 = performance.now();
+  debugger;
+  const t1 = performance.now();
+  if(t1 - t0 > 200){
+    console.clear();
+    document.body.innerHTML = '<div style="font-family:system-ui;padding:40px;text-align:center;color:#172554;font-weight:900;font-size:18px">⚠️ DevTools detected — Session terminated</div>';
+  }
+}, 3000);
+
+// 3. Anti-iframes
+if(window.self !== window.top){
+  document.body.innerHTML = '';
+  try{ window.top.location = window.self.location; }catch(_){}
+}
+
+// 4. Phát hiện DevTools
+let devtoolsOpen = false;
+setInterval(() => {
+  const threshold = 160;
+  if(window.outerWidth - window.innerWidth > threshold || window.outerHeight - window.innerHeight > threshold){
+    if(!devtoolsOpen){
+      devtoolsOpen = true;
+      console.warn('⚠️ DevTools detected');
+    }
+  } else {
+    devtoolsOpen = false;
+  }
+}, 2000);
+
+// 5. Chống F12 / Ctrl+U / Ctrl+Shift+I
+document.addEventListener('keydown', e => {
+  const k = (e.key||'').toLowerCase();
+  if(e.key==='F12' || (e.ctrlKey && e.shiftKey && ['i','j','c','k'].includes(k)) || (e.ctrlKey && ['u','s'].includes(k))){
+    e.preventDefault();
+    return false;
+  }
+});
+
+// 6. Xoá token khi đóng tab
+window.addEventListener('beforeunload', () => {
+  if(sessionToken){
+    // Không xoá — để tab khác dùng chung sessionStorage
+  }
+});
+
 document.addEventListener('visibilitychange', ()=>{
   if(document.visibilityState==='visible' && sessionToken){
     try{ if('wakeLock' in navigator) navigator.wakeLock.request('screen').then(w=>wakeLock=w).catch(()=>{}); }catch(_){}
     loadAllTables(true);
   }
 });
-document.addEventListener('contextmenu', e=>e.preventDefault());
-document.addEventListener('keydown', e=>{
-  const k = (e.key||'').toLowerCase();
-  if(e.key==='F12' || (e.ctrlKey && e.shiftKey && ['i','j','c','k'].includes(k)) || (e.ctrlKey && ['u','s'].includes(k))) e.preventDefault();
-});
+
 boot();
 </script>
 </body>
