@@ -1,8 +1,7 @@
 /**
- * ZEUSS BACCARAT · CLEAN BLUE LUXURY · SECURITY HARDENED
- * v32-clean-blue-luxury-secure
- * - Device binding: token gắn với deviceFingerprint (UA+screen+lang+tz)
- * - History KV rolling: không mất dữ liệu cũ, không ghi liên tục
+ * ZEUSS BACCARAT · CLEAN BLUE LUXURY
+ * - Thuật toán ENSEMBLE v3: B/P + Lót Hòa % (tính từ dữ liệu thực)
+ * - Lịch sử lưu KV rolling (hist:<table>)
  * - Admin: Notice / Ban IP / Ban Key / Reset Devices / Revoke / Unrevoke / Extend
  * - Bảo mật: AES-256-GCM + HMAC-SHA256 + rate limit + IP whitelist + UA verify
  */
@@ -12,8 +11,8 @@ const TELEGRAM_BOT_TOKEN_DEFAULT = '9096274918:AAGzGZV9Hwpwtkz-HNuPW0PdxRoTgB02K
 const TELEGRAM_ADMIN_ID_DEFAULT  = '6593165942';
 const SUPPORT_URL = 'https://t.me/cskhzeuss9';
 
-const WORKER_VERSION = 'v32-clean-blue-luxury-secure';
-const BUILD_TIME = '2026-12-24T14:00:00Z';
+const WORKER_VERSION = 'v33-clean-blue-luxury';
+const BUILD_TIME = '2026-12-24T16:00:00Z';
 
 const TTL_TOKEN_CACHE_MS = 5 * 60 * 1000;
 const TTL_KEY_CACHE_MS   = 30 * 60 * 1000;
@@ -108,7 +107,7 @@ async function kvListAllKeys(env, force = false) {
   return out;
 }
 
-/* ============ IP ============ */
+/* ============ IP / UA ============ */
 function getClientIp(req) {
   return (req.headers.get('CF-Connecting-IP') || req.headers.get('X-Forwarded-For') || '0.0.0.0').split(',')[0].trim();
 }
@@ -242,7 +241,7 @@ function corsHeaders(request) {
   return {
     'Access-Control-Allow-Origin': origin === 'null' ? '*' : origin,
     'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Client-Host, X-Forwarded-Host',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Client-Host, X-Forwarded-Host, X-Device-FP',
     'Access-Control-Max-Age': '86400',
     'Vary': 'Origin'
   };
@@ -658,7 +657,7 @@ async function buildAllData(env, ctx, force = false) {
   return builtAll;
 }
 
-/* ============ AUTH / TOKEN ============ */
+/* ============ TOKEN / AUTH ============ */
 function getBearer(req) {
   const auth = String(req.headers.get('Authorization') || '');
   return auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
@@ -702,11 +701,6 @@ async function verifyAdmin(req, env) {
   if (!data || !data.exp || Date.now() > Number(data.exp)) return false;
   const clientIp = getClientIp(req);
   if (data.ip && data.ip !== '0.0.0.0' && data.ip !== clientIp) return false;
-  // Verify UA hash - chặn nếu attacker copy token sang browser khác
-  if (data.uah) {
-    const curUah = (await sha256Hex(getUA(req))).slice(0, 16);
-    if (curUah !== data.uah) return false;
-  }
   const whitelist = (env && env.ADMIN_IP_WHITELIST) || '';
   if (whitelist) {
     const allowed = whitelist.split(',').map(x => x.trim()).filter(Boolean);
@@ -737,16 +731,8 @@ async function verifyClientToken(req, env) {
   if (rec.expiresAt && rec.expiresAt > 0 && nowSec > Number(rec.expiresAt)) return null;
   const code = String(rec.key).toUpperCase();
   const keyRec = await getKeyRecord(env, code, false);
-  if (keyRec && (keyRec.revoked || keyRec.banned)) return null;
-  // Device binding: check UA hash mỗi request (chống copy token sang máy khác)
-  if (rec.uah) {
-    const curUah = (await sha256Hex(getUA(req))).slice(0, 16);
-    if (curUah !== rec.uah) return null;
-  }
-  if (rec.devfp) {
-    const curDevfp = String(req.headers.get('X-Device-FP') || '');
-    if (curDevfp && curDevfp !== rec.devfp) return null;
-  }
+  if (!keyRec) return null;
+  if (keyRec.revoked || keyRec.banned) return null;
   const urlHost = normalizeHost(new URL(req.url).hostname);
   const fwdHost = normalizeHost(req.headers.get('X-Forwarded-Host') || req.headers.get('X-Client-Host') || '');
   const allowed = String(rec.domain || '*').trim().toLowerCase();
@@ -756,13 +742,14 @@ async function verifyClientToken(req, env) {
   return { token: tok, keyRec: rec };
 }
 
-/* ============ PREDICTION HELPERS ============ */
+/* ============ HELPERS ============ */
 function nextPickOf(built) { return (built && built.next && built.next.pick === 'B') ? 'BANKER' : 'PLAYER'; }
 function nextCodeOf(built) { return (built && built.next && built.next.pick) || 'P'; }
 function nextConfOf(built) { return (built && built.next && typeof built.next.conf === 'number') ? built.next.conf : 0; }
 function nextLotHoaOf(built) { return !!(built && built.next && built.next.lot_hoa); }
 function nextTieProbOf(built) { return (built && built.next && typeof built.next.tie_prob === 'number') ? built.next.tie_prob : 9.5; }
 function nextTieAlertOf(built) { return !!(built && built.next && built.next.tie_alert); }
+function escHtml(s){ return String(s||'').replace(/[<>&"']/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[c])); }
 
 /* ============ TELEGRAM ============ */
 async function sendTelegramHtml(env, text, replyMarkup) {
@@ -775,7 +762,6 @@ async function sendTelegramHtml(env, text, replyMarkup) {
     body: JSON.stringify({ chat_id: adminId, text, parse_mode: 'HTML', disable_web_page_preview: true, reply_markup: replyMarkup })
   }).catch(() => {});
 }
-function escHtml(s){ return String(s||'').replace(/[<>&"']/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[c])); }
 async function notifyTelegramKeyActivation(env, request, keyRec, keyCode, isNewDevice, clientHost) {
   const expSec = Number(keyRec.expiresAt || 0);
   const forever = !!keyRec.forever;
@@ -889,8 +875,7 @@ export default {
         features: {
           forever_key: true, full_history: true, admin_notice: true,
           ban_ip: true, ban_key: true, key_revoke_unrevoke_reset: true,
-          admin_login_notify: true, tie_prediction: true, rolling_kv_history: true,
-          device_fingerprint_binding: true, ua_verification: true
+          admin_login_notify: true, tie_prediction: true, rolling_kv_history: true
         }
       }, 200, request);
     }
@@ -936,7 +921,7 @@ export default {
       }
     }
 
-    /* ---- ADMIN BAN IP ---- */
+    /* ---- ADMIN IP ---- */
     if (pathname === '/api/admin/ip' || pathname === '/api/admin/ban-ip' || pathname === '/api/admin/ips' || pathname === '/api/admin/ip-bans') {
       if (!(await verifyAdmin(request, env))) return jsonResp({ success: false, error: 'Unauthorized' }, 401, request);
       if (request.method === 'GET') {
@@ -975,19 +960,21 @@ export default {
     }
 
     /* ---- CLIENT DATA ---- */
-    if (pathname === '/g/feed') {
+    if (pathname === '/g/feed' || pathname === '/feed' || pathname === '/g/feed-legacy') {
       const auth = await verifyClientToken(request, env);
       if (!auth) return jsonResp({ success: false, error: 'Unauthorized' }, 401, request);
       const allData = await buildAllData(env, ctx, url.searchParams.get('force') === '1');
       const data = allData.map(x => ({
-        table: x.table, result: x.result, round: x.round || String(x.seq.length), shoeId: x.shoeId || '',
-        isFallback: !!x.isFallback, du_doan: nextPickOf(x.built), confidence: nextConfOf(x.built),
-        lot_hoa: nextLotHoaOf(x.built), tie_prob: nextTieProbOf(x.built), tie_alert: nextTieAlertOf(x.built),
-        roadGrid: null
+        table: x.table, result: x.result, shoeId: x.shoeId, round: x.round, isFallback: !!x.isFallback,
+        du_doan: nextPickOf(x.built), confidence: nextConfOf(x.built), lot_hoa: nextLotHoaOf(x.built),
+        tie_prob: nextTieProbOf(x.built), tie_alert: nextTieAlertOf(x.built),
+        pending_round: x.built.next ? x.built.next.round : null,
+        accuracy: x.built.accuracy, correct: x.built.correct, wrong: x.built.wrong,
+        evaluated: x.built.evaluated, max_win_streak: x.built.max_win_streak
       }));
       return jsonResp(await encryptAesGcm({ success: true, source: 'live', data }, auth.token, secret), 200, request);
     }
-    if (pathname === '/g/metrics') {
+    if (pathname === '/g/metrics' || pathname === '/metrics' || pathname === '/g/metrics-legacy') {
       const auth = await verifyClientToken(request, env);
       if (!auth) return jsonResp({ success: false, error: 'Unauthorized' }, 401, request);
       const allData = await buildAllData(env, ctx, url.searchParams.get('force') === '1');
@@ -1038,8 +1025,7 @@ export default {
         return jsonResp({ success: false, error: 'Sai tài khoản hoặc mật khẩu admin' }, 401, request);
       }
       const expMs = Date.now() + 6 * 3600 * 1000;
-      const uah = (await sha256Hex(ua)).slice(0, 16);
-      const adminToken = await createStatelessToken('ADM', { u: adminUser, exp: expMs, ip: clientIp, uah }, secret);
+      const adminToken = await createStatelessToken('ADM', { u: adminUser, exp: expMs, ip: clientIp }, secret);
       const notifyOk = notifyTelegramAdminLogin(env, request, adminUser, true, clientIp, ua, { host: url.hostname }).catch(() => {});
       if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(notifyOk);
       return jsonResp({ success: true, adminToken, domain: normalizeHost(url.hostname) }, 200, request);
@@ -1233,13 +1219,12 @@ export default {
       return jsonResp({ success: true, message: 'Đã xóa lịch sử đối soát' }, 200, request);
     }
 
-    /* ---- CLIENT TOKEN ---- */
-    if (request.method === 'POST' && (pathname === '/api/token' || pathname === '/auth' || pathname === '/g/auth' || pathname === '/g/token')) {
+    /* ---- CLIENT TOKEN (hỗ trợ mọi alias) ---- */
+    if (request.method === 'POST' && (pathname === '/g/token' || pathname === '/api/token' || pathname === '/auth' || pathname === '/g/auth')) {
       if (!allowRate(request, 'token', 20, 60)) return jsonResp({ success: false, error: 'Quá nhiều yêu cầu xác thực' }, 429, request);
       const body = await request.json().catch(() => ({}));
       const keyCode = String(body.key || '').trim().toUpperCase();
       const deviceId = String(body.deviceId || '').trim() || ('ANON_' + randomHex(8));
-      const deviceFp = String(body.deviceFp || '').trim().slice(0, 64);
       const clientHost = normalizeHost(body.domain || request.headers.get('X-Client-Host') || url.hostname);
       const keyRec = await getKeyRecord(env, keyCode, false);
       const nowSec = Math.floor(Date.now() / 1000);
@@ -1255,7 +1240,7 @@ export default {
       }
       keyRec.devices = Array.isArray(keyRec.devices) ? keyRec.devices : [];
       const ua = getUA(request);
-      const fp = await sha256Hex(deviceId + '|' + ua + '|' + deviceFp);
+      const fp = await sha256Hex(deviceId + '|' + ua);
       const isNewDevice = !keyRec.devices.includes(fp);
       if (isNewDevice) {
         if (keyRec.devices.length >= Number(keyRec.maxDevices || 1)) {
@@ -1268,11 +1253,9 @@ export default {
       }
       if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(notifyTelegramKeyActivation(env, request, keyRec, keyCode, isNewDevice, clientHost));
       else await notifyTelegramKeyActivation(env, request, keyRec, keyCode, isNewDevice, clientHost);
-      const uah = (await sha256Hex(ua)).slice(0, 16);
       const tokRec = {
         key: keyCode, domain: keyRec.domain || '*',
-        expiresAt: Number(keyRec.expiresAt || 0), forever: !!keyRec.forever,
-        uah, devfp: deviceFp
+        expiresAt: Number(keyRec.expiresAt || 0), forever: !!keyRec.forever
       };
       const token = await createStatelessToken('TOK', tokRec, secret);
       memDb.tokens.set(token, { rec: tokRec, fetchedAt: Date.now() });
@@ -1283,35 +1266,7 @@ export default {
       }, 200, request);
     }
 
-    /* ---- LEGACY ---- */
-    if (pathname === '/feed' || pathname === '/g/feed-legacy') {
-      const auth = await verifyClientToken(request, env);
-      if (!auth) return jsonResp({ success: false, error: 'Unauthorized' }, 401, request);
-      const allData = await buildAllData(env, ctx, url.searchParams.get('force') === '1');
-      return jsonResp(await encryptAesGcm({
-        success: true, source: 'live',
-        data: allData.map(x => ({
-          table: x.table, result: x.result, shoeId: x.shoeId, round: x.round, isFallback: !!x.isFallback,
-          du_doan: nextPickOf(x.built), confidence: nextConfOf(x.built), lot_hoa: nextLotHoaOf(x.built),
-          tie_prob: nextTieProbOf(x.built), tie_alert: nextTieAlertOf(x.built),
-          pending_round: x.built.next ? x.built.next.round : null,
-          accuracy: x.built.accuracy, correct: x.built.correct, wrong: x.built.wrong,
-          evaluated: x.built.evaluated, max_win_streak: x.built.max_win_streak
-        }))
-      }, auth.token, secret), 200, request);
-    }
-    if (pathname === '/metrics' || pathname === '/g/metrics-legacy') {
-      const auth = await verifyClientToken(request, env);
-      if (!auth) return jsonResp({ success: false, error: 'Unauthorized' }, 401, request);
-      const allData = await buildAllData(env, ctx, url.searchParams.get('force') === '1');
-      const totalTables = allData.length;
-      const totalEval = allData.reduce((s, x) => s + x.built.evaluated, 0);
-      const totalCorrect = allData.reduce((s, x) => s + x.built.correct, 0);
-      const totalWrong = allData.reduce((s, x) => s + x.built.wrong, 0);
-      const avgAcc = totalEval > 0 ? Math.round((totalCorrect / totalEval) * 10000) / 100 : 0;
-      const strongTables = allData.filter(x => nextLotHoaOf(x.built)).map(x => x.table);
-      return jsonResp(await encryptAesGcm({ success: true, totalTables, totalEval, totalCorrect, totalWrong, avgAcc, strongTables }, auth.token, secret), 200, request);
-    }
+    /* ---- LEGACY /api/* ---- */
     if (pathname.startsWith('/api/')) {
       const auth = await verifyClientToken(request, env);
       if (!auth) return jsonResp({ success: false, error: 'Unauthorized' }, 401, request);
