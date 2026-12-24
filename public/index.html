@@ -43,6 +43,11 @@ body{
 button,input,select{font-family:inherit;font-size:inherit;color:inherit}
 input,textarea{-webkit-user-select:text;user-select:text}
 
+/* ===== ICON MÀU XANH ĐỒNG BỘ ===== */
+.ico-blue{color:var(--primary);display:inline-block}
+.ico-blue-2{color:var(--primary-2);display:inline-block}
+.ico-navy{color:var(--navy);display:inline-block}
+
 .wrap{max-width:1280px;margin:0 auto;position:relative}
 
 .top-banner{
@@ -65,8 +70,8 @@ input,textarea{-webkit-user-select:text;user-select:text}
 .btn-tool.danger:hover{background:var(--red);color:#fff;border-color:var(--red)}
 .btn-support{display:inline-flex;align-items:center;gap:5px;text-decoration:none;background:linear-gradient(135deg,var(--primary) 0%,var(--primary-2) 100%);color:#fff;border:none;border-radius:10px;padding:9px 12px;font-size:12px;font-weight:700;box-shadow:0 3px 10px var(--primary-glow);transition:all 0.2s}
 .btn-support:hover{transform:translateY(-1px);box-shadow:0 5px 14px var(--primary-glow)}
-.btn-pip-main{background:linear-gradient(135deg,#F59E0B 0%,#D97706 100%);color:#fff;border:none;border-radius:10px;padding:9px 12px;font-size:12px;font-weight:800;cursor:pointer;box-shadow:0 3px 10px rgba(245,158,11,0.35);transition:all 0.2s}
-.btn-pip-main:hover{transform:translateY(-1px);box-shadow:0 5px 14px rgba(245,158,11,0.45)}
+.btn-pip-main{background:linear-gradient(135deg,var(--primary) 0%,var(--primary-2) 100%);color:#fff;border:none;border-radius:10px;padding:9px 12px;font-size:12px;font-weight:800;cursor:pointer;box-shadow:0 3px 10px var(--primary-glow);transition:all 0.2s}
+.btn-pip-main:hover{transform:translateY(-1px);box-shadow:0 5px 14px var(--primary-glow)}
 .sys-badge{background:var(--bg-2);border:1px solid var(--border);padding:9px 12px;border-radius:10px;font-size:11.5px;font-weight:700;display:inline-flex;align-items:center;gap:6px;color:var(--text-2)}
 .sys-dot{width:8px;height:8px;background:var(--green);border-radius:50%;box-shadow:0 0 0 3px rgba(16,185,129,0.2);animation:pulseDot 1.8s infinite}
 @keyframes pulseDot{0%,100%{box-shadow:0 0 0 3px rgba(16,185,129,0.2)}50%{box-shadow:0 0 0 6px rgba(16,185,129,0.1)}}
@@ -86,13 +91,13 @@ input,textarea{-webkit-user-select:text;user-select:text}
 .rec-btns{display:flex;gap:8px;flex-wrap:wrap}
 .btn-rec-enter{background:linear-gradient(135deg,var(--primary) 0%,var(--primary-2) 100%);color:#fff;border:none;border-radius:10px;padding:10px 16px;font-size:12.5px;font-weight:800;cursor:pointer;box-shadow:0 4px 12px var(--primary-glow);transition:all 0.15s}
 .btn-rec-enter:hover{transform:translateY(-1px);box-shadow:0 6px 16px var(--primary-glow)}
-.btn-rec-pip{background:linear-gradient(135deg,#F59E0B 0%,#D97706 100%);color:#fff;border:none;border-radius:10px;padding:10px 16px;font-size:12.5px;font-weight:800;cursor:pointer;box-shadow:0 4px 12px rgba(245,158,11,0.35);transition:all 0.15s}
-.btn-rec-pip:hover{transform:translateY(-1px);box-shadow:0 6px 16px rgba(245,158,11,0.45)}
+.btn-rec-pip{background:linear-gradient(135deg,var(--primary) 0%,var(--primary-2) 100%);color:#fff;border:none;border-radius:10px;padding:10px 16px;font-size:12.5px;font-weight:800;cursor:pointer;box-shadow:0 4px 12px var(--primary-glow);transition:all 0.15s}
+.btn-rec-pip:hover{transform:translateY(-1px);box-shadow:0 6px 16px var(--primary-glow)}
 
 .bubble{display:inline-flex;align-items:center;justify-content:center;gap:5px;border-radius:999px;padding:6px 14px;font-size:12px;font-weight:800;letter-spacing:0.3px;text-transform:uppercase;line-height:1.1;white-space:nowrap}
 .bubble.B{background:linear-gradient(135deg,var(--primary) 0%,var(--primary-2) 100%);color:#fff;box-shadow:0 3px 10px var(--primary-glow)}
 .bubble.P{background:linear-gradient(135deg,#0EA5E9 0%,#0284C7 100%);color:#fff;box-shadow:0 3px 10px rgba(14,165,233,0.35)}
-.bubble.hedge{background:linear-gradient(135deg,#10B981 0%,#059669 100%);color:#fff;box-shadow:0 3px 10px rgba(16,185,129,0.35);animation:hedgePulse 1.5s infinite}
+.bubble.hedge{background:linear-gradient(135deg,var(--primary) 0%,var(--primary-2) 100%);color:#fff;box-shadow:0 3px 10px var(--primary-glow);animation:hedgePulse 1.5s infinite}
 @keyframes hedgePulse{0%,100%{transform:scale(1)}50%{transform:scale(1.04)}}
 .bubble.win{background:var(--green-bg);color:var(--green);border:1px solid var(--green-border)}
 .bubble.lose{background:var(--red-bg);color:var(--red);border:1px solid var(--red-border)}
@@ -100,7 +105,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
 
 .filter-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}
 .filter-pills{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.pill-btn{background:var(--card);border:1px solid var(--border);color:var(--text-2);border-radius:999px;padding:8px 14px;font-size:12px;font-weight:700;cursor:pointer;transition:all 0.2s}
+.pill-btn{background:var(--card);border:1px solid var(--border);color:var(--text-2);border-radius:999px;padding:8px 14px;font-size:12px;font-weight:700;cursor:pointer;transition:all 0.2s;display:inline-flex;align-items:center;gap:5px}
 .pill-btn:hover{border-color:var(--primary);color:var(--primary)}
 .pill-btn.active{background:linear-gradient(135deg,var(--primary) 0%,var(--primary-2) 100%);color:#fff;border-color:transparent;box-shadow:0 3px 10px var(--primary-glow)}
 .search-box input{background:var(--card);border:1px solid var(--border);color:var(--navy);border-radius:10px;padding:9px 14px;font-size:12.5px;font-weight:600;outline:none;min-width:220px;transition:all 0.2s}
@@ -115,8 +120,8 @@ input,textarea{-webkit-user-select:text;user-select:text}
 .t-card.is-rec{border-color:var(--primary);box-shadow:0 0 0 2px rgba(37,99,235,0.15),var(--shadow-lg)}
 .t-card-head{background:linear-gradient(135deg,#FFFFFF 0%,#EEF4FF 100%);border-bottom:1px solid var(--border);padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px}
 .t-name{font-size:14px;font-weight:900;letter-spacing:0.3px;color:var(--navy);display:flex;align-items:center;gap:6px}
-.card-rec-badge{display:inline-block;background:linear-gradient(135deg,#F59E0B 0%,#D97706 100%);color:#fff;padding:3px 8px;font-size:10px;font-weight:800;border-radius:6px;letter-spacing:0.3px;box-shadow:0 2px 8px rgba(245,158,11,0.35);animation:shine 2s ease-in-out infinite}
-@keyframes shine{0%,100%{box-shadow:0 2px 8px rgba(245,158,11,0.35)}50%{box-shadow:0 2px 14px rgba(245,158,11,0.6)}}
+.card-rec-badge{display:inline-block;background:linear-gradient(135deg,var(--primary) 0%,var(--primary-2) 100%);color:#fff;padding:3px 8px;font-size:10px;font-weight:800;border-radius:6px;letter-spacing:0.3px;box-shadow:0 2px 8px var(--primary-glow);animation:shine 2s ease-in-out infinite}
+@keyframes shine{0%,100%{box-shadow:0 2px 8px var(--primary-glow)}50%{box-shadow:0 2px 14px var(--primary-2)}}
 .live-tag{background:var(--green-bg);color:var(--green);border:1px solid var(--green-border);padding:4px 10px;border-radius:999px;font-size:10.5px;font-weight:800;letter-spacing:0.3px}
 .live-tag.paused{background:var(--bg-2);color:var(--text-3);border-color:var(--border)}
 
@@ -129,7 +134,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
 .bead-ring{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font-size:9.5px;font-weight:900;color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,0.4),0 2px 4px rgba(0,0,0,0.15)}
 .bead-ring.P{background:linear-gradient(135deg,#0EA5E9 0%,#0284C7 100%)}
 .bead-ring.B{background:linear-gradient(135deg,var(--primary) 0%,var(--primary-2) 100%)}
-.bead-ring.T{background:linear-gradient(135deg,#F59E0B 0%,#D97706 100%)}
+.bead-ring.T{background:linear-gradient(135deg,var(--primary-2) 0%,var(--primary-3) 100%)}
 .road-legend{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:8px;font-size:11px;font-weight:700;color:var(--text-3)}
 .road-legend span{color:var(--text-2)}
 
@@ -142,24 +147,24 @@ input,textarea{-webkit-user-select:text;user-select:text}
 .bar-row>span:last-child{text-align:right;color:var(--navy);font-size:12px;font-weight:800}
 .bar-track{height:8px;background:var(--bg-2);border-radius:4px;overflow:hidden}
 .bar-fill{height:100%;border-radius:4px;transition:width 0.5s}
-.bar-fill.win{background:linear-gradient(90deg,#10B981,#059669)}
-.bar-fill.lose{background:linear-gradient(90deg,#EF4444,#DC2626)}
+.bar-fill.win{background:linear-gradient(90deg,var(--primary),var(--primary-2))}
+.bar-fill.lose{background:linear-gradient(90deg,var(--text-4),var(--text-3))}
 
 .card-subfoot{display:flex;flex-direction:column;align-items:flex-start;gap:8px;margin-top:10px;padding-top:10px;border-top:1px dashed var(--border);font-size:11.5px;font-weight:700;color:var(--text-3)}
 .pred-stack{display:flex;flex-direction:column;align-items:flex-start;gap:6px;width:100%}
-.hedge-line{display:inline-flex;align-items:center;gap:6px;background:var(--green-bg);border:1px solid var(--green-border);color:var(--green);border-radius:8px;padding:4px 10px;font-size:11.5px;font-weight:800;letter-spacing:0.2px}
-.hedge-line .pct{font-weight:900;color:#059669}
+.hedge-line{display:inline-flex;align-items:center;gap:6px;background:var(--bg-2);border:1px solid var(--border);color:var(--primary-2);border-radius:8px;padding:4px 10px;font-size:11.5px;font-weight:800;letter-spacing:0.2px}
+.hedge-line .pct{font-weight:900;color:var(--primary-3)}
 .mini-hist{width:100%;display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
 .mini-pill{border-radius:6px;padding:2px 7px;font-size:10px;font-weight:800;letter-spacing:0.2px;font-family:'JetBrains Mono',monospace}
-.mini-pill.win{background:var(--green-bg);color:var(--green);border:1px solid var(--green-border)}
-.mini-pill.lose{background:var(--red-bg);color:var(--red);border:1px solid var(--red-border)}
-.mini-pill.tie{background:var(--yellow-bg);color:#92400E;border:1px solid var(--yellow-border)}
+.mini-pill.win{background:var(--bg-2);color:var(--primary);border:1px solid var(--border-strong)}
+.mini-pill.lose{background:var(--bg-2);color:var(--text-3);border:1px solid var(--border)}
+.mini-pill.tie{background:var(--bg-2);color:var(--navy);border:1px solid var(--border-strong)}
 
 .card-footer-btns{display:grid;grid-template-columns:1fr auto;border-top:1px solid var(--border)}
 .btn-enter{background:linear-gradient(135deg,var(--primary) 0%,var(--primary-2) 100%);color:#fff;border:none;padding:13px;font-size:13px;font-weight:800;letter-spacing:0.3px;cursor:pointer;transition:all 0.2s}
 .btn-enter:hover{background:linear-gradient(135deg,var(--primary-2) 0%,var(--primary-3) 100%)}
 .btn-enter:active{transform:translateY(1px)}
-.btn-pip-card{background:linear-gradient(135deg,#F59E0B 0%,#D97706 100%);border:none;border-left:1px solid var(--border);color:#fff;padding:0 16px;font-size:13px;font-weight:800;cursor:pointer;transition:all 0.15s}
+.btn-pip-card{background:linear-gradient(135deg,var(--primary) 0%,var(--primary-2) 100%);border:none;border-left:1px solid var(--border);color:#fff;padding:0 16px;font-size:13px;font-weight:800;cursor:pointer;transition:all 0.15s}
 .btn-pip-card:hover{filter:brightness(1.05)}
 .btn-pip-card:active{transform:translateY(1px)}
 
@@ -174,7 +179,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
 .pip-pred-box{width:100%;padding:14px;border-radius:var(--radius-sm);font-size:22px;font-weight:900;letter-spacing:0.5px;text-transform:uppercase;text-align:center;color:#fff;box-shadow:0 6px 20px rgba(37,99,235,0.30),inset 0 1px 0 rgba(255,255,255,0.3)}
 .pip-pred-box.B{background:linear-gradient(135deg,var(--primary) 0%,var(--primary-2) 100%)}
 .pip-pred-box.P{background:linear-gradient(135deg,#0EA5E9 0%,#0284C7 100%)}
-.pip-hedge-bubble{width:100%;padding:8px 10px;border-radius:10px;background:linear-gradient(135deg,#10B981 0%,#059669 100%);color:#fff;font-size:12.5px;font-weight:800;text-align:center;display:none;box-shadow:0 4px 12px rgba(16,185,129,0.35)}
+.pip-hedge-bubble{width:100%;padding:8px 10px;border-radius:10px;background:linear-gradient(135deg,var(--primary) 0%,var(--primary-2) 100%);color:#fff;font-size:12.5px;font-weight:800;text-align:center;display:none;box-shadow:0 4px 12px var(--primary-glow)}
 .pip-hedge-bubble.show{display:block;animation:hedgePulse 1.5s infinite}
 #pipTableSelect{width:100%;background:var(--card);border:1px solid var(--border);color:var(--navy);font-weight:700;font-size:12px;padding:8px 10px;border-radius:8px;outline:none;cursor:pointer;transition:all 0.2s}
 #pipTableSelect:focus{border-color:var(--primary)}
@@ -199,14 +204,15 @@ input,textarea{-webkit-user-select:text;user-select:text}
 .notice-banner.show{display:flex}
 .notice-banner.warn{background:linear-gradient(135deg,#FFFBEB 0%,#FEF3C7 100%);border-color:var(--yellow-border)}
 .notice-banner.danger{background:linear-gradient(135deg,#FEF2F2 0%,#FECACA 100%);border-color:var(--red-border)}
-.notice-icon{font-size:20px;flex-shrink:0}
+.notice-icon{font-size:20px;flex-shrink:0;color:var(--primary)}
 .notice-content{flex:1}
 .notice-content h4{margin:0 0 4px;font-size:13px;font-weight:900;color:var(--navy)}
 .notice-content p{margin:0;font-size:12.5px;font-weight:600;color:var(--text-2);line-height:1.5}
 
 #z-badge{position:fixed;bottom:8px;right:10px;font-size:14px;font-weight:900;color:#fff;background:linear-gradient(135deg,var(--primary) 0%,var(--primary-2) 100%);border-radius:50%;width:32px;height:32px;display:grid;place-items:center;box-shadow:0 6px 18px var(--primary-glow);z-index:99999;user-select:none;pointer-events:none;animation:logoPulse 2.5s ease-in-out infinite}
+@keyframes logoPulse{0%,100%{box-shadow:0 10px 30px var(--primary-glow),0 4px 0 var(--primary-3);transform:scale(1)}50%{box-shadow:0 14px 40px var(--primary-glow),0 4px 0 var(--primary-3);transform:scale(1.03)}}
 
-/* iOS PIP FIX — overlay nổi toàn màn hình */
+/* iOS PIP FIX */
 .pip-ios-overlay{position:fixed;inset:0;background:rgba(23,37,84,0.95);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);z-index:9500;display:none;align-items:center;justify-content:center;padding:16px;animation:fadeIn 0.25s}
 .pip-ios-overlay.show{display:flex}
 .pip-ios-card{width:min(420px,100%);background:var(--card);border:2px solid var(--primary);border-radius:var(--radius-lg);padding:22px;box-shadow:var(--shadow-xl),0 0 0 3px rgba(37,99,235,0.25)}
@@ -218,7 +224,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
 .pip-ios-pred{width:100%;padding:20px;border-radius:var(--radius-sm);font-size:28px;font-weight:900;letter-spacing:1px;text-transform:uppercase;text-align:center;color:#fff;box-shadow:0 8px 24px rgba(37,99,235,0.35)}
 .pip-ios-pred.B{background:linear-gradient(135deg,var(--primary) 0%,var(--primary-2) 100%)}
 .pip-ios-pred.P{background:linear-gradient(135deg,#0EA5E9 0%,#0284C7 100%)}
-.pip-ios-hedge{width:100%;padding:10px;border-radius:10px;background:linear-gradient(135deg,#10B981 0%,#059669 100%);color:#fff;font-size:13px;font-weight:800;text-align:center;display:none;box-shadow:0 4px 12px rgba(16,185,129,0.35)}
+.pip-ios-hedge{width:100%;padding:10px;border-radius:10px;background:linear-gradient(135deg,var(--primary) 0%,var(--primary-2) 100%);color:#fff;font-size:13px;font-weight:800;text-align:center;display:none;box-shadow:0 4px 12px var(--primary-glow)}
 .pip-ios-hedge.show{display:block;animation:hedgePulse 1.5s infinite}
 .pip-ios-select{width:100%;background:var(--bg);border:1px solid var(--border);color:var(--navy);font-weight:700;font-size:13px;padding:10px 12px;border-radius:10px;outline:none}
 
@@ -249,12 +255,12 @@ input,textarea{-webkit-user-select:text;user-select:text}
       </div>
     </div>
     <div class="banner-right">
-      <button class="btn-pip-main" onclick="openPiP()">📺 PiP</button>
-      <button class="btn-tool" id="bgmBtn" onclick="toggleBgm()">🎵 Tắt</button>
-      <a class="btn-support" href="https://t.me/cskhzeuss9" target="_blank" rel="noopener noreferrer">💬 Hỗ trợ</a>
+      <button class="btn-pip-main" onclick="openPiP()"><span class="ico-blue-2">📺</span> PiP</button>
+      <button class="btn-tool" id="bgmBtn" onclick="toggleBgm()"><span class="ico-blue">🎵</span> Tắt</button>
+      <a class="btn-support" href="https://t.me/cskhzeuss9" target="_blank" rel="noopener noreferrer"><span class="ico-navy">💬</span> Hỗ trợ</a>
       <div class="sys-badge"><span class="sys-dot"></span><span id="sysText">⏳ Đang tải...</span></div>
-      <button class="btn-tool danger" onclick="logoutKey()">🚪 Thoát</button>
-      <button class="btn-tool" onclick="loadAllTables(true)">🔄 Mới</button>
+      <button class="btn-tool danger" onclick="logoutKey()"><span class="ico-navy">🚪</span> Thoát</button>
+      <button class="btn-tool" onclick="loadAllTables(true)"><span class="ico-blue">🔄</span> Mới</button>
     </div>
   </header>
 
@@ -379,7 +385,7 @@ let bgmUnlocked = false;
 function syncBgmButton(){
   const btn = $('bgmBtn'); if(!btn) return;
   const playing = !bgmAudio.paused && !bgmMuted;
-  btn.textContent = playing ? '🎵 Bật' : '🎵 Tắt';
+  btn.innerHTML = '<span class="ico-blue">🎵</span> ' + (playing ? 'Bật' : 'Tắt');
   btn.classList.toggle('active', playing);
 }
 async function startBgmOnInteraction(){
@@ -571,7 +577,6 @@ function renderGrid(){
     const safeTable = esc(t.table);
     const safeCode = (np.code === 'B' || np.code === 'P') ? np.code : 'P';
     const safeDudoan = esc(np.du_doan);
-    // ĐÃ BỎ ICON ⚡ trước tên bàn và ICON 🔥 trước tỷ lệ thắng
     return '<article class="t-card'+(isRec?' is-rec':'')+'">'
       + '<div class="t-card-head">'
       + '<div class="t-name">Bàn '+safeTable.toUpperCase()+nameExtra+'</div>'
@@ -735,7 +740,6 @@ function openPiP(tbl){
     const sorted = allTables.slice().sort((a,b)=>(b.rankScore||b.accuracy||0)-(a.rankScore||a.accuracy||0));
     pipTable = sorted[0].table;
   }
-  // iOS Safari không hỗ trợ Document PiP/video PiP → dùng overlay
   if(isIOS || isSafari){
     syncPiP();
     $('pipIosOverlay').classList.add('show');
@@ -770,7 +774,7 @@ function drawPiPCanvas(ctx, canvas, t, nextRound, np, tieProb, hedge){
   ctx.fillText(np.du_doan, 130, 126);
   if(hedge){
     const hg = ctx.createLinearGradient(0, 158, 0, 190);
-    hg.addColorStop(0,'#10B981'); hg.addColorStop(1,'#059669');
+    hg.addColorStop(0,'#2563EB'); hg.addColorStop(1,'#1D4ED8');
     ctx.fillStyle = hg;
     ctx.fillRect(60, 158, W-120, 32);
     ctx.fillStyle = '#FFFFFF'; ctx.font = '900 15px "Be Vietnam Pro",system-ui';
@@ -778,7 +782,6 @@ function drawPiPCanvas(ctx, canvas, t, nextRound, np, tieProb, hedge){
   }
 }
 async function openCanvasPiP(){
-  // iOS → dùng overlay
   if(isIOS || isSafari){
     syncPiP();
     $('pipIosOverlay').classList.add('show');
@@ -939,20 +942,27 @@ async function boot(){
   loadNotice();
 }
 
-// ============ CHỐNG DUMP / CRACK ============
-// 1. Chặn chuột phải + copy + chọn text
+// ============ CHỐNG DUMP / CRACK NÂNG CAO ============
+// 1. Chặn chuột phải + copy + drag
 document.addEventListener('contextmenu', e => e.preventDefault());
 document.addEventListener('copy', e => {
   if(!e.target.closest('input,textarea')) e.preventDefault();
 });
+document.addEventListener('cut', e => {
+  if(!e.target.closest('input,textarea')) e.preventDefault();
+});
 document.addEventListener('dragstart', e => e.preventDefault());
+document.addEventListener('selectstart', e => {
+  if(!e.target.closest('input,textarea')) e.preventDefault();
+});
 
-// 2. Anti-debug timing
+// 2. Anti-debug timing (chỉ khi visible, threshold 500ms để tránh false positive)
 setInterval(() => {
+  if(document.visibilityState !== 'visible') return;
   const t0 = performance.now();
   debugger;
   const t1 = performance.now();
-  if(t1 - t0 > 200){
+  if(t1 - t0 > 500){
     console.clear();
     document.body.innerHTML = '<div style="font-family:system-ui;padding:40px;text-align:center;color:#172554;font-weight:900;font-size:18px">⚠️ DevTools detected — Session terminated</div>';
   }
@@ -964,9 +974,10 @@ if(window.self !== window.top){
   try{ window.top.location = window.self.location; }catch(_){}
 }
 
-// 4. Phát hiện DevTools
+// 4. DevTools detection (chỉ warn, tránh false positive)
 let devtoolsOpen = false;
 setInterval(() => {
+  if(document.visibilityState !== 'visible') return;
   const threshold = 160;
   if(window.outerWidth - window.innerWidth > threshold || window.outerHeight - window.innerHeight > threshold){
     if(!devtoolsOpen){
@@ -978,7 +989,7 @@ setInterval(() => {
   }
 }, 2000);
 
-// 5. Chống F12 / Ctrl+U / Ctrl+Shift+I
+// 5. Chặn F12 / Ctrl+U / Ctrl+S / Ctrl+Shift+I
 document.addEventListener('keydown', e => {
   const k = (e.key||'').toLowerCase();
   if(e.key==='F12' || (e.ctrlKey && e.shiftKey && ['i','j','c','k'].includes(k)) || (e.ctrlKey && ['u','s'].includes(k))){
@@ -987,19 +998,76 @@ document.addEventListener('keydown', e => {
   }
 });
 
-// 6. Xoá token khi đóng tab
-window.addEventListener('beforeunload', () => {
-  if(sessionToken){
-    // Không xoá — để tab khác dùng chung sessionStorage
+// 6. Chống hook fetch (phát hiện nếu attacker override fetch)
+const __origFetch = window.fetch;
+const __fetchCheckTimer = setInterval(() => {
+  if(window.fetch !== __origFetch){
+    clearInterval(__fetchCheckTimer);
+    console.warn('⚠️ fetch() was overridden');
+    try{ location.href = '/nhapkey.html'; }catch(_){}
+  }
+}, 5000);
+
+// 7. Chống hook sessionStorage
+const __origGetItem = Storage.prototype.getItem;
+const __ssCheckTimer = setInterval(() => {
+  if(Storage.prototype.getItem !== __origGetItem){
+    console.warn('⚠️ Storage.getItem overridden');
+  }
+}, 5000);
+
+// 8. Chống clone node (chống dump DOM)
+const observer = new MutationObserver((mutations) => {
+  for(const m of mutations){
+    if(m.type === 'childList' && m.target === document.body && m.addedNodes.length > 0){
+      for(const n of m.addedNodes){
+        if(n.nodeType === 1 && n.getAttribute && n.getAttribute('data-clone') === '1'){
+          n.remove();
+        }
+      }
+    }
   }
 });
+observer.observe(document.body, { childList: true });
 
+// 9. Cảnh báo khi print / screenshot API
+window.addEventListener('beforeprint', () => {
+  document.body.style.filter = 'blur(8px)';
+});
+window.addEventListener('afterprint', () => {
+  document.body.style.filter = '';
+});
+
+// 10. Xử lý visibility
 document.addEventListener('visibilitychange', ()=>{
   if(document.visibilityState==='visible' && sessionToken){
     try{ if('wakeLock' in navigator) navigator.wakeLock.request('screen').then(w=>wakeLock=w).catch(()=>{}); }catch(_){}
     loadAllTables(true);
   }
 });
+
+// 11. Auto-lock: nếu ẩn > 30 phút → logout
+let hiddenAt = 0;
+document.addEventListener('visibilitychange', ()=>{
+  if(document.hidden){ hiddenAt = Date.now(); }
+  else if(hiddenAt && Date.now() - hiddenAt > 30 * 60 * 1000){
+    logoutKey();
+  }
+});
+
+// 12. Phát hiện bot/crawler đơn giản
+(function detectBot(){
+  const ua = navigator.userAgent.toLowerCase();
+  const isBot = /bot|crawler|spider|scraper|curl|wget|python|headless|phantom/i.test(ua);
+  if(isBot){
+    document.body.innerHTML = '<div style="font-family:system-ui;padding:40px;text-align:center;color:#172554;font-weight:900">Access Denied</div>';
+  }
+})();
+
+// 13. Chống prototype pollution cơ bản
+try{
+  Object.freeze(Object.prototype);
+}catch(_){}
 
 boot();
 </script>
