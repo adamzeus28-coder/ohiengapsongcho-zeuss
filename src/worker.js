@@ -1,10 +1,10 @@
 /**
- * ZEUSS BACCARAT · CLEAN BLUE LUXURY
- * v31-clean-blue-luxury
- * - Thuật toán ENSEMBLE v3: B/P + Lót Hòa % (tính từ dữ liệu thực)
- * - Lịch sử lưu KV theo rolling window (hist:<table>) — không mất dữ liệu cũ, ghi tối ưu
+ * ZEUSS BACCARAT · CLEAN BLUE LUXURY · SECURITY HARDENED
+ * v32-clean-blue-luxury-secure
+ * - Device binding: token gắn với deviceFingerprint (UA+screen+lang+tz)
+ * - History KV rolling: không mất dữ liệu cũ, không ghi liên tục
  * - Admin: Notice / Ban IP / Ban Key / Reset Devices / Revoke / Unrevoke / Extend
- * - Bảo mật: AES-256-GCM + HMAC-SHA256 + rate limit + IP whitelist + anti-debug headers
+ * - Bảo mật: AES-256-GCM + HMAC-SHA256 + rate limit + IP whitelist + UA verify
  */
 
 const FEED_URL = 'https://bcrsexy.onrender.com/api/baccarat';
@@ -12,8 +12,8 @@ const TELEGRAM_BOT_TOKEN_DEFAULT = '9096274918:AAGzGZV9Hwpwtkz-HNuPW0PdxRoTgB02K
 const TELEGRAM_ADMIN_ID_DEFAULT  = '6593165942';
 const SUPPORT_URL = 'https://t.me/cskhzeuss9';
 
-const WORKER_VERSION = 'v31-clean-blue-luxury';
-const BUILD_TIME = '2026-12-24T12:00:00Z';
+const WORKER_VERSION = 'v32-clean-blue-luxury-secure';
+const BUILD_TIME = '2026-12-24T14:00:00Z';
 
 const TTL_TOKEN_CACHE_MS = 5 * 60 * 1000;
 const TTL_KEY_CACHE_MS   = 30 * 60 * 1000;
@@ -23,11 +23,10 @@ const TTL_NOTICE_MS      = 15 * 1000;
 const TTL_FEED_CACHE_MS  = 4000;
 const TTL_DATA_CACHE_MS  = 3500;
 
-/* ---- KV HISTORY CONFIG ---- */
-const HIST_MAX_ENTRIES   = 120;          // giữ tối đa 120 phiên / bàn
-const HIST_FLUSH_MS      = 30 * 1000;    // ghi KV tối thiểu 30s/lần (tránh quota)
+const HIST_MAX_ENTRIES   = 120;
+const HIST_FLUSH_MS      = 30 * 1000;
 const HIST_KV_PREFIX     = 'hist:';
-const HIST_DIRTY_MAX     = 6;            // ghi KV khi tích lũy >= 6 phiên mới
+const HIST_DIRTY_MAX     = 6;
 
 /* ============ RATE LIMIT ============ */
 const rateBuckets = new Map();
@@ -114,6 +113,7 @@ function getClientIp(req) {
   return (req.headers.get('CF-Connecting-IP') || req.headers.get('X-Forwarded-For') || '0.0.0.0').split(',')[0].trim();
 }
 function normalizeIp(raw) { return String(raw || '').trim(); }
+function getUA(req) { return String(req.headers.get('User-Agent') || 'Unknown').slice(0, 200); }
 
 /* ============ NOTICE ============ */
 async function loadNotice(env, force = false) {
@@ -243,6 +243,7 @@ function corsHeaders(request) {
     'Access-Control-Allow-Origin': origin === 'null' ? '*' : origin,
     'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Client-Host, X-Forwarded-Host',
+    'Access-Control-Max-Age': '86400',
     'Vary': 'Origin'
   };
 }
@@ -255,6 +256,7 @@ function jsonResp(obj, status = 200, request = null) {
       'X-Content-Type-Options': 'nosniff',
       'X-Frame-Options': 'DENY',
       'Referrer-Policy': 'no-referrer',
+      'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
       'X-Worker-Version': WORKER_VERSION,
       'X-Worker-Build': BUILD_TIME,
       ...corsHeaders(request)
@@ -302,7 +304,7 @@ function ensureTableSeq(tableName, rawSides) {
   return { seq: Array.isArray(rawSides) ? rawSides : [], isFallback: false };
 }
 
-/* ================= ENSEMBLE v3 (CÓ TIE) ================= */
+/* ================= ENSEMBLE v3 ================= */
 function isStrongPattern(sides, conf) {
   const s = sides.filter(c => c !== 'T');
   if (s.length < 7) return false;
@@ -401,11 +403,9 @@ function computeRecentHitBias(history) {
   const wins = recent.filter(h => h.dung === true).length;
   return Math.max(-0.15, Math.min(0.15, (wins / recent.length - 0.5) * 0.3));
 }
-
-/* ---- TIE DETECTORS (dữ liệu thực, không giả) ---- */
 function computeTieProb(allSides, history = null) {
   const s = allSides || [];
-  if (s.length < 10) return 9.5; // baseline baccarat thực tế (~9.5%)
+  if (s.length < 10) return 9.5;
   let base = 9.5;
   const seg = s.slice(-40);
   const ties = seg.filter(c => c === 'T').length;
@@ -454,7 +454,6 @@ function sigTiePattern(allSides) {
   }
   return null;
 }
-
 function predictNextSignal(allSides, history = null) {
   const s = allSides.filter(c => c !== 'T');
   const cands = [];
@@ -494,7 +493,7 @@ function predictNextSignal(allSides, history = null) {
   };
 }
 
-/* ============ TABLE HISTORY (RAM + KV rolling) ============ */
+/* ============ HISTORY ============ */
 function loadTableHistMem(tableKey) {
   const key = String(tableKey).toUpperCase();
   let rec = memDb.realStore.get(key);
@@ -512,7 +511,6 @@ async function loadTableHistFromKv(env, tableKey) {
   const kvRec = await kvGetJson(env, HIST_KV_PREFIX + key, null);
   if (Array.isArray(kvRec) && kvRec.length) {
     const rec = loadTableHistMem(key);
-    // merge: ưu tiên KV entry nhưng giữ entry mới trong RAM nếu có
     const byVan = new Map();
     for (const h of kvRec) {
       if (!h) continue;
@@ -660,7 +658,7 @@ async function buildAllData(env, ctx, force = false) {
   return builtAll;
 }
 
-/* ============ TOKEN / AUTH ============ */
+/* ============ AUTH / TOKEN ============ */
 function getBearer(req) {
   const auth = String(req.headers.get('Authorization') || '');
   return auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
@@ -704,6 +702,11 @@ async function verifyAdmin(req, env) {
   if (!data || !data.exp || Date.now() > Number(data.exp)) return false;
   const clientIp = getClientIp(req);
   if (data.ip && data.ip !== '0.0.0.0' && data.ip !== clientIp) return false;
+  // Verify UA hash - chặn nếu attacker copy token sang browser khác
+  if (data.uah) {
+    const curUah = (await sha256Hex(getUA(req))).slice(0, 16);
+    if (curUah !== data.uah) return false;
+  }
   const whitelist = (env && env.ADMIN_IP_WHITELIST) || '';
   if (whitelist) {
     const allowed = whitelist.split(',').map(x => x.trim()).filter(Boolean);
@@ -735,6 +738,15 @@ async function verifyClientToken(req, env) {
   const code = String(rec.key).toUpperCase();
   const keyRec = await getKeyRecord(env, code, false);
   if (keyRec && (keyRec.revoked || keyRec.banned)) return null;
+  // Device binding: check UA hash mỗi request (chống copy token sang máy khác)
+  if (rec.uah) {
+    const curUah = (await sha256Hex(getUA(req))).slice(0, 16);
+    if (curUah !== rec.uah) return null;
+  }
+  if (rec.devfp) {
+    const curDevfp = String(req.headers.get('X-Device-FP') || '');
+    if (curDevfp && curDevfp !== rec.devfp) return null;
+  }
   const urlHost = normalizeHost(new URL(req.url).hostname);
   const fwdHost = normalizeHost(req.headers.get('X-Forwarded-Host') || req.headers.get('X-Client-Host') || '');
   const allowed = String(rec.domain || '*').trim().toLowerCase();
@@ -763,6 +775,7 @@ async function sendTelegramHtml(env, text, replyMarkup) {
     body: JSON.stringify({ chat_id: adminId, text, parse_mode: 'HTML', disable_web_page_preview: true, reply_markup: replyMarkup })
   }).catch(() => {});
 }
+function escHtml(s){ return String(s||'').replace(/[<>&"']/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[c])); }
 async function notifyTelegramKeyActivation(env, request, keyRec, keyCode, isNewDevice, clientHost) {
   const expSec = Number(keyRec.expiresAt || 0);
   const forever = !!keyRec.forever;
@@ -773,12 +786,12 @@ async function notifyTelegramKeyActivation(env, request, keyRec, keyCode, isNewD
   const nowVn = new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour12: false });
   const reqUrl = new URL(request.url);
   const host = normalizeHost(clientHost || reqUrl.hostname);
-  const webUrl = host ? ('https://' + host) : reqUrl.origin;
+  const webUrl = host ? ('https://' + escHtml(host)) : escHtml(reqUrl.origin);
   const lines = [
     '🔑 <b>KÍCH HOẠT KEY THÀNH CÔNG</b>', '━━━━━━━━━━━━━━━━━━━━',
-    'Key: <code>' + maskedKey + '</code> (' + (isNewDevice ? 'Thiết bị mới' : 'Đăng nhập lại') + ')',
+    'Key: <code>' + escHtml(maskedKey) + '</code> (' + (isNewDevice ? 'Thiết bị mới' : 'Đăng nhập lại') + ')',
     '🌐 Web: <code>' + webUrl + '</code>',
-    '🗓️ Hạn sử dụng: <b>' + expText + '</b>',
+    '🗓️ Hạn sử dụng: <b>' + escHtml(expText) + '</b>',
     '💻 Thiết bị: <b>' + devUsed + '/' + devLimit + '</b>',
     '🕒 ' + nowVn, '🛡️ <b>ACTIVE • VERIFIED</b>'
   ];
@@ -788,7 +801,7 @@ async function notifyTelegramAdminLogin(env, request, adminUser, success, client
   const nowVn = new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour12: false });
   const reqUrl = new URL(request.url);
   const host = normalizeHost(extra.host || reqUrl.hostname);
-  const webUrl = host ? ('https://' + host) : reqUrl.origin;
+  const webUrl = host ? ('https://' + escHtml(host)) : escHtml(reqUrl.origin);
   const uaLower = String(ua || '').toLowerCase();
   let device = 'Không xác định';
   if (/iphone/.test(uaLower)) device = 'iPhone';
@@ -807,11 +820,11 @@ async function notifyTelegramAdminLogin(env, request, adminUser, success, client
   const region = request.headers.get('CF-Region') || '';
   const locText = [city, region, colo].filter(Boolean).join(', ') || 'Không xác định';
   const lines = success
-    ? ['🚨 <b>ADMIN LOGIN</b> 🚨', '━━━━━━━━━━━━━━━━━━━━', '👤 Tài khoản: <b>' + String(adminUser || '').slice(0, 20) + '</b>']
-    : ['⚠️ <b>ADMIN LOGIN THẤT BẠI</b> ⚠️', '━━━━━━━━━━━━━━━━━━━━', '👤 Tài khoản thử: <b>' + String(adminUser || '').slice(0, 20) + '</b>', '❌ Sai mật khẩu'];
+    ? ['🚨 <b>ADMIN LOGIN</b> 🚨', '━━━━━━━━━━━━━━━━━━━━', '👤 Tài khoản: <b>' + escHtml(String(adminUser || '').slice(0, 20)) + '</b>']
+    : ['⚠️ <b>ADMIN LOGIN THẤT BẠI</b> ⚠️', '━━━━━━━━━━━━━━━━━━━━', '👤 Tài khoản thử: <b>' + escHtml(String(adminUser || '').slice(0, 20)) + '</b>', '❌ Sai mật khẩu'];
   lines.push(
-    '🌐 ' + webUrl, '📡 IP: <code>' + clientIp + '</code>',
-    '🗺️ ' + locText, '📱 ' + device + ' · ' + browser,
+    '🌐 ' + webUrl, '📡 IP: <code>' + escHtml(clientIp) + '</code>',
+    '🗺️ ' + escHtml(locText), '📱 ' + device + ' · ' + browser,
     '🕒 ' + nowVn, '🔐 <b>' + (success ? 'SUCCESS' : 'FAILED') + '</b>'
   );
   await sendTelegramHtml(env, lines.join('\n'), { inline_keyboard: [[{ text: '🟢 Mở Web', url: webUrl }, { text: '🔵 Hỗ trợ', url: SUPPORT_URL }]] });
@@ -821,11 +834,11 @@ async function notifyTelegramDeleteAllKeys(env, request, adminUser, deletedCount
   const clientIp = getClientIp(request);
   const reqUrl = new URL(request.url);
   const host = normalizeHost(reqUrl.hostname);
-  const webUrl = host ? ('https://' + host) : reqUrl.origin;
+  const webUrl = host ? ('https://' + escHtml(host)) : escHtml(reqUrl.origin);
   const lines = [
     '🗑️ <b>XOÁ TẤT CẢ KEY</b> 🗑️', '━━━━━━━━━━━━━━━━━━━━',
-    '👤 Admin: <b>' + String(adminUser || '').slice(0, 20) + '</b>',
-    '🌐 ' + webUrl, '📡 IP: <code>' + clientIp + '</code>',
+    '👤 Admin: <b>' + escHtml(String(adminUser || '').slice(0, 20)) + '</b>',
+    '🌐 ' + webUrl, '📡 IP: <code>' + escHtml(clientIp) + '</code>',
     '🔥 Đã xoá: <b>' + deletedCount + '</b>', '🛡️ Giữ lại: <b>' + (keptCount || 0) + '</b>',
     '⚙️ ' + (keepMode === 'keep_forever' ? 'Giữ key vĩnh viễn' : 'Xoá toàn bộ'),
     '🕒 ' + nowVn
@@ -848,7 +861,7 @@ function serializeKeyItem(k) {
   };
 }
 
-/* ============ MAIN FETCH ============ */
+/* ============ MAIN ============ */
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -858,7 +871,7 @@ export default {
     const secret = (env && env.MASTER_KEY_SECRET) || 'TRYCLOUDFLARE_DEFAULT_SECRET';
 
     if (request.method === 'OPTIONS') {
-      return new Response(null, { status: 204, headers: Object.assign({}, corsHeaders(request), { 'Access-Control-Max-Age': '86400' }) });
+      return new Response(null, { status: 204, headers: corsHeaders(request) });
     }
 
     if (pathname !== '/health' && pathname !== '/version') {
@@ -876,7 +889,8 @@ export default {
         features: {
           forever_key: true, full_history: true, admin_notice: true,
           ban_ip: true, ban_key: true, key_revoke_unrevoke_reset: true,
-          admin_login_notify: true, tie_prediction: true, rolling_kv_history: true
+          admin_login_notify: true, tie_prediction: true, rolling_kv_history: true,
+          device_fingerprint_binding: true, ua_verification: true
         }
       }, 200, request);
     }
@@ -911,7 +925,8 @@ export default {
           return jsonResp({ success: true, notice: null, message: 'Đã tắt thông báo' }, 200, request);
         }
         if (!message) return jsonResp({ success: false, error: 'Thiếu nội dung thông báo' }, 400, request);
-        const notice = { enabled: true, message: message.slice(0, 500), level, updatedAt: Date.now() };
+        const safeLevel = ['info','warn','danger'].includes(level) ? level : 'info';
+        const notice = { enabled: true, message: message.slice(0, 500), level: safeLevel, updatedAt: Date.now() };
         await saveNotice(env, notice);
         return jsonResp({ success: true, notice }, 200, request);
       }
@@ -959,7 +974,7 @@ export default {
       }
     }
 
-    /* ---- CLIENT DATA (AES encrypted) ---- */
+    /* ---- CLIENT DATA ---- */
     if (pathname === '/g/feed') {
       const auth = await verifyClientToken(request, env);
       if (!auth) return jsonResp({ success: false, error: 'Unauthorized' }, 401, request);
@@ -1011,19 +1026,20 @@ export default {
 
     /* ---- ADMIN LOGIN ---- */
     if (request.method === 'POST' && pathname === '/api/admin/login') {
-      if (!allowRate(request, 'adm_login', 10, 60)) return jsonResp({ success: false, error: 'Quá nhiều lần thử' }, 429, request);
+      if (!allowRate(request, 'adm_login', 8, 60)) return jsonResp({ success: false, error: 'Quá nhiều lần thử' }, 429, request);
       const body = await request.json().catch(() => ({}));
       const inputUser = String(body.username || '').trim();
       const inputPass = String(body.password || '');
       const clientIp = getClientIp(request);
-      const ua = request.headers.get('User-Agent') || 'Unknown';
+      const ua = getUA(request);
       if (inputUser !== adminUser || inputPass !== adminPass) {
         const notifyFail = notifyTelegramAdminLogin(env, request, inputUser, false, clientIp, ua, { host: url.hostname }).catch(() => {});
         if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(notifyFail);
         return jsonResp({ success: false, error: 'Sai tài khoản hoặc mật khẩu admin' }, 401, request);
       }
       const expMs = Date.now() + 6 * 3600 * 1000;
-      const adminToken = await createStatelessToken('ADM', { u: adminUser, exp: expMs, ip: clientIp }, secret);
+      const uah = (await sha256Hex(ua)).slice(0, 16);
+      const adminToken = await createStatelessToken('ADM', { u: adminUser, exp: expMs, ip: clientIp, uah }, secret);
       const notifyOk = notifyTelegramAdminLogin(env, request, adminUser, true, clientIp, ua, { host: url.hostname }).catch(() => {});
       if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(notifyOk);
       return jsonResp({ success: true, adminToken, domain: normalizeHost(url.hostname) }, 200, request);
@@ -1099,7 +1115,7 @@ export default {
       return jsonResp({ success: true, kvPersisted, key: rec }, 200, request);
     }
 
-    /* ---- ADMIN PURGE ALL ---- */
+    /* ---- ADMIN PURGE ---- */
     if (request.method === 'POST' && pathname === '/api/admin/keys/purge') {
       if (!allowRate(request, 'adm_purge', 3, 300)) return jsonResp({ success: false, error: 'Quá nhiều yêu cầu purge' }, 429, request);
       if (!(await verifyAdmin(request, env))) return jsonResp({ success: false, error: 'Chưa đăng nhập admin' }, 401, request);
@@ -1129,12 +1145,11 @@ export default {
       if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(notify);
       return jsonResp({
         success: true, deletedUnique: deletedSet.size, deletedFromKv: deletedKv, failedKv,
-        deletedFromRam: deletedRam, keptKv, keptRam, totalKvFound: kvNames.length, keepForever,
-        message: 'Đã xoá key thành công' + (keepForever ? ' (giữ key vĩnh viễn)' : '')
+        deletedFromRam: deletedRam, keptKv, keptRam, totalKvFound: kvNames.length, keepForever
       }, 200, request);
     }
 
-    /* ---- ADMIN BAN KEY (revoke + banned=true) ---- */
+    /* ---- ADMIN BAN KEY ---- */
     if (request.method === 'POST' && pathname === '/api/admin/keys/ban') {
       if (!(await verifyAdmin(request, env))) return jsonResp({ success: false, error: 'Chưa đăng nhập admin' }, 401, request);
       const body = await request.json().catch(() => ({}));
@@ -1164,7 +1179,7 @@ export default {
       return jsonResp({ success: true, key: serializeKeyItem(rec) }, 200, request);
     }
 
-    /* ---- ADMIN UNREVOKE / UNBAN ---- */
+    /* ---- ADMIN UNREVOKE ---- */
     if (request.method === 'POST' && pathname === '/api/admin/keys/unrevoke') {
       if (!(await verifyAdmin(request, env))) return jsonResp({ success: false, error: 'Chưa đăng nhập admin' }, 401, request);
       const body = await request.json().catch(() => ({}));
@@ -1220,10 +1235,11 @@ export default {
 
     /* ---- CLIENT TOKEN ---- */
     if (request.method === 'POST' && (pathname === '/api/token' || pathname === '/auth' || pathname === '/g/auth' || pathname === '/g/token')) {
-      if (!allowRate(request, 'token', 30, 60)) return jsonResp({ success: false, error: 'Quá nhiều yêu cầu xác thực' }, 429, request);
+      if (!allowRate(request, 'token', 20, 60)) return jsonResp({ success: false, error: 'Quá nhiều yêu cầu xác thực' }, 429, request);
       const body = await request.json().catch(() => ({}));
       const keyCode = String(body.key || '').trim().toUpperCase();
       const deviceId = String(body.deviceId || '').trim() || ('ANON_' + randomHex(8));
+      const deviceFp = String(body.deviceFp || '').trim().slice(0, 64);
       const clientHost = normalizeHost(body.domain || request.headers.get('X-Client-Host') || url.hostname);
       const keyRec = await getKeyRecord(env, keyCode, false);
       const nowSec = Math.floor(Date.now() / 1000);
@@ -1238,7 +1254,8 @@ export default {
         }
       }
       keyRec.devices = Array.isArray(keyRec.devices) ? keyRec.devices : [];
-      const fp = await sha256Hex(deviceId + '|' + (request.headers.get('User-Agent') || ''));
+      const ua = getUA(request);
+      const fp = await sha256Hex(deviceId + '|' + ua + '|' + deviceFp);
       const isNewDevice = !keyRec.devices.includes(fp);
       if (isNewDevice) {
         if (keyRec.devices.length >= Number(keyRec.maxDevices || 1)) {
@@ -1251,18 +1268,22 @@ export default {
       }
       if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(notifyTelegramKeyActivation(env, request, keyRec, keyCode, isNewDevice, clientHost));
       else await notifyTelegramKeyActivation(env, request, keyRec, keyCode, isNewDevice, clientHost);
-      const tokRec = { key: keyCode, domain: keyRec.domain || '*', expiresAt: Number(keyRec.expiresAt || 0), forever: !!keyRec.forever };
+      const uah = (await sha256Hex(ua)).slice(0, 16);
+      const tokRec = {
+        key: keyCode, domain: keyRec.domain || '*',
+        expiresAt: Number(keyRec.expiresAt || 0), forever: !!keyRec.forever,
+        uah, devfp: deviceFp
+      };
       const token = await createStatelessToken('TOK', tokRec, secret);
-      const aesKey = toBase64(await deriveSessionKeyBytes(token, secret));
       memDb.tokens.set(token, { rec: tokRec, fetchedAt: Date.now() });
       return jsonResp({
-        success: true, token, aesKey, domain: keyRec.domain,
+        success: true, token, domain: keyRec.domain,
         durationHours: keyRec.durationHours, durationDays: keyRec.durationDays,
         maxDevices: keyRec.maxDevices, expiresAt: keyRec.expiresAt, forever: !!keyRec.forever
       }, 200, request);
     }
 
-    /* ---- LEGACY FEED ---- */
+    /* ---- LEGACY ---- */
     if (pathname === '/feed' || pathname === '/g/feed-legacy') {
       const auth = await verifyClientToken(request, env);
       if (!auth) return jsonResp({ success: false, error: 'Unauthorized' }, 401, request);
@@ -1291,8 +1312,6 @@ export default {
       const strongTables = allData.filter(x => nextLotHoaOf(x.built)).map(x => x.table);
       return jsonResp(await encryptAesGcm({ success: true, totalTables, totalEval, totalCorrect, totalWrong, avgAcc, strongTables }, auth.token, secret), 200, request);
     }
-
-    /* ---- LEGACY /api/* ---- */
     if (pathname.startsWith('/api/')) {
       const auth = await verifyClientToken(request, env);
       if (!auth) return jsonResp({ success: false, error: 'Unauthorized' }, 401, request);
