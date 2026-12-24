@@ -4,6 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#F4F8FF">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="X-Content-Type-Options" content="nosniff">
+<meta name="referrer" content="no-referrer">
 <title>ZEUSS · Nhập Key</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -14,8 +17,7 @@
   --primary:#2563EB;--primary-2:#1D4ED8;--primary-3:#1E40AF;
   --primary-glow:rgba(37,99,235,0.35);
   --navy:#172554;--text-2:#3B4A6B;--text-3:#6B7A99;--text-4:#94A3B8;
-  --border:#DBEAFE;--green:#10B981;--green-bg:#ECFDF5;--green-border:#A7F3D0;
-  --red:#EF4444;
+  --border:#DBEAFE;--green:#10B981;--red:#EF4444;
   --shadow-xl:0 20px 60px rgba(37,99,235,0.20);
   --font:'Be Vietnam Pro',system-ui,-apple-system,sans-serif;
   --radius-sm:12px;--radius-lg:24px;
@@ -28,53 +30,21 @@ body{
   display:flex;align-items:center;justify-content:center;padding:16px;
   -webkit-font-smoothing:antialiased;
 }
-.gate-card{
-  width:min(440px,100%);background:var(--card);border:1px solid var(--border);
-  border-radius:var(--radius-lg);padding:32px 26px;box-shadow:var(--shadow-xl);
-  position:relative;overflow:hidden;animation:fadeIn 0.4s;
-}
+.gate-card{width:min(440px,100%);background:var(--card);border:1px solid var(--border);border-radius:var(--radius-lg);padding:32px 26px;box-shadow:var(--shadow-xl);position:relative;overflow:hidden;animation:fadeIn 0.4s}
 @keyframes fadeIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
-.gate-card::before{
-  content:'';position:absolute;top:0;left:0;right:0;height:4px;
-  background:linear-gradient(90deg,transparent,var(--primary),transparent);
-  animation:shimmer 3s linear infinite;
-}
+.gate-card::before{content:'';position:absolute;top:0;left:0;right:0;height:4px;background:linear-gradient(90deg,transparent,var(--primary),transparent);animation:shimmer 3s linear infinite}
 @keyframes shimmer{0%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
-.gate-logo{
-  width:76px;height:76px;margin:0 auto 18px;border-radius:20px;
-  background:linear-gradient(135deg,var(--primary) 0%,var(--primary-2) 100%);
-  display:grid;place-items:center;font-size:34px;color:#fff;
-  box-shadow:0 10px 30px var(--primary-glow),0 4px 0 var(--primary-3);
-  animation:logoPulse 2.5s ease-in-out infinite;
-}
-@keyframes logoPulse{
-  0%,100%{box-shadow:0 10px 30px var(--primary-glow),0 4px 0 var(--primary-3);transform:scale(1)}
-  50%{box-shadow:0 14px 40px var(--primary-glow),0 4px 0 var(--primary-3);transform:scale(1.03)}
-}
+.gate-logo{width:76px;height:76px;margin:0 auto 18px;border-radius:20px;background:linear-gradient(135deg,var(--primary) 0%,var(--primary-2) 100%);display:grid;place-items:center;font-size:34px;color:#fff;box-shadow:0 10px 30px var(--primary-glow),0 4px 0 var(--primary-3);animation:logoPulse 2.5s ease-in-out infinite}
+@keyframes logoPulse{0%,100%{box-shadow:0 10px 30px var(--primary-glow),0 4px 0 var(--primary-3);transform:scale(1)}50%{box-shadow:0 14px 40px var(--primary-glow),0 4px 0 var(--primary-3);transform:scale(1.03)}}
 .gate-title{text-align:center;font-size:24px;font-weight:900;letter-spacing:1px;color:var(--navy);margin-bottom:4px}
 .gate-sub{text-align:center;font-size:11px;color:var(--text-3);letter-spacing:1px;font-weight:700;text-transform:uppercase;margin-bottom:24px}
-.gate-input{
-  width:100%;background:var(--bg);border:2px solid var(--border);
-  border-radius:var(--radius-sm);padding:14px 16px;font-size:14px;font-weight:700;
-  letter-spacing:1px;color:var(--navy);outline:none;margin-bottom:14px;
-  transition:all 0.2s;text-transform:uppercase;
-}
+.gate-input{width:100%;background:var(--bg);border:2px solid var(--border);border-radius:var(--radius-sm);padding:14px 16px;font-size:14px;font-weight:700;letter-spacing:1px;color:var(--navy);outline:none;margin-bottom:14px;transition:all 0.2s;text-transform:uppercase}
 .gate-input::placeholder{text-transform:none;letter-spacing:0;color:var(--text-4);font-weight:500}
 .gate-input:focus{border-color:var(--primary);background:#fff;box-shadow:0 0 0 4px rgba(37,99,235,0.12)}
-.gate-btn{
-  width:100%;padding:14px;border-radius:var(--radius-sm);border:none;
-  background:linear-gradient(135deg,var(--primary) 0%,var(--primary-2) 100%);
-  color:#fff;font-size:14px;font-weight:800;letter-spacing:1px;text-transform:uppercase;
-  cursor:pointer;box-shadow:0 6px 20px var(--primary-glow),0 3px 0 var(--primary-3);
-  transition:all 0.15s;
-}
+.gate-btn{width:100%;padding:14px;border-radius:var(--radius-sm);border:none;background:linear-gradient(135deg,var(--primary) 0%,var(--primary-2) 100%);color:#fff;font-size:14px;font-weight:800;letter-spacing:1px;text-transform:uppercase;cursor:pointer;box-shadow:0 6px 20px var(--primary-glow),0 3px 0 var(--primary-3);transition:all 0.15s}
 .gate-btn:active{transform:translateY(2px);box-shadow:0 4px 12px var(--primary-glow),0 1px 0 var(--primary-3)}
 .gate-btn:disabled{opacity:0.5;cursor:not-allowed;transform:none}
-.gate-support{
-  display:block;width:100%;text-align:center;text-decoration:none;
-  background:var(--bg-2);border:1px solid var(--border);border-radius:var(--radius-sm);
-  padding:12px;font-size:12px;font-weight:700;color:var(--text-2);margin-top:10px;transition:all 0.2s;
-}
+.gate-support{display:block;width:100%;text-align:center;text-decoration:none;background:var(--bg-2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px;font-size:12px;font-weight:700;color:var(--text-2);margin-top:10px;transition:all 0.2s}
 .gate-support:hover{background:var(--bg-3);border-color:var(--primary);color:var(--primary)}
 .gate-status{margin-top:14px;font-size:12.5px;font-weight:700;text-align:center;min-height:18px;color:var(--text-3)}
 .gate-status.ok{color:var(--green)}
@@ -95,10 +65,10 @@ body{
 const $ = id => document.getElementById(id);
 function getDeviceId(){
   try{
-    let d = localStorage.getItem('bcr_dev_id');
+    let d = sessionStorage.getItem('bcr_dev_id');
     if(!d){
       d = (crypto.randomUUID ? ('DEV-'+crypto.randomUUID()) : ('DEV-'+Math.random().toString(36).slice(2)+Date.now().toString(36)));
-      localStorage.setItem('bcr_dev_id', d);
+      sessionStorage.setItem('bcr_dev_id', d);
     }
     return d;
   }catch(_){ return 'DEV-GUEST-'+Math.random().toString(36).slice(2); }
@@ -129,11 +99,8 @@ async function activateKey(){
       return;
     }
     sessionStorage.setItem('bcr_tok', data.token);
-    localStorage.setItem('bcr_tok', data.token);
-    if(data.aesKey){
-      sessionStorage.setItem('bcr_aes', data.aesKey);
-      localStorage.setItem('bcr_aes', data.aesKey);
-    }
+    if(data.aesKey) sessionStorage.setItem('bcr_aes', data.aesKey);
+    try{ localStorage.removeItem('bcr_tok'); localStorage.removeItem('bcr_aes'); }catch(_){}
     $('gateStatus').className='gate-status ok';
     $('gateStatus').textContent='🎉 Kích hoạt thành công! Đang chuyển trang...';
     setTimeout(() => { location.href = '/index.html'; }, 400);
@@ -143,8 +110,11 @@ async function activateKey(){
     $('gateBtn').disabled = false;
   }
 }
+document.addEventListener('keydown', e => { if(e.key === 'Enter') activateKey(); });
+document.addEventListener('contextmenu', e => e.preventDefault());
 document.addEventListener('keydown', e => {
-  if(e.key === 'Enter') activateKey();
+  const k = (e.key||'').toLowerCase();
+  if(e.key==='F12' || (e.ctrlKey && e.shiftKey && ['i','j','c','k'].includes(k)) || (e.ctrlKey && ['u','s'].includes(k))) e.preventDefault();
 });
 </script>
 </body>
